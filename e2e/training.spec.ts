@@ -59,7 +59,10 @@ test('falscher Zug → Relearning genau einmal', async ({ page }) => {
     } else {
       await move(page, answer);
       await expect(trainer).toHaveAttribute('data-phase', /right/);
-      await page.waitForTimeout(900); // automatisch weiter (keine Notiz)
+      // automatisch weiter (keine Notiz): nächste Karte oder Sitzungsende abwarten
+      await expect
+        .poll(async () => (await page.getByText('Sitzung beendet').isVisible()) || (await trainer.getAttribute('data-phase').catch(() => null)) !== 'right', { timeout: 5000 })
+        .toBe(true);
     }
   }
 

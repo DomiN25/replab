@@ -8,6 +8,7 @@ import {
   DEFAULT_SETTINGS,
   type Card,
   type Color,
+  type DeepEval,
   type EngineData,
   type ExplorerData,
   type PositionMark,
@@ -235,6 +236,16 @@ export class Repo {
 
   allEngine(): Promise<EngineData[]> {
     return this.db.engine.toArray();
+  }
+
+  getDeepEval(posKey: string): Promise<DeepEval | undefined> {
+    return this.db.deepEvals.get(posKey);
+  }
+
+  /** Trainings-Bewertung: tiefere gewinnt. */
+  async putDeepEval(d: DeepEval): Promise<void> {
+    const cur = await this.db.deepEvals.get(d.posKey);
+    if (!cur || cur.depth <= d.depth) await this.db.deepEvals.put(d);
   }
 
   // ------------------------------------------------------------ Karten & Historie

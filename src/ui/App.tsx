@@ -15,6 +15,8 @@ import { InertContext } from './inert';
 import { refreshToday } from './today';
 import { installAutoGames } from './autoGames';
 import { gapCounts } from '../core/graph';
+import { playUci } from '../core/chess';
+import { prefetchDeep } from '../services/deepEval';
 import { isDue, isNew } from '../core/srs';
 import { pct } from './format';
 
@@ -69,6 +71,24 @@ export function App() {
   useEffect(() => {
     if (loaded) installAutoGames();
   }, [loaded]);
+  // Bewertungs-Vorrat fürs Training: nach jedem eigenen Repertoirezug eine gründliche Bewertung (Lichess-Cloud) im
+  // Hintergrund holen – erst nach einer ruhigen Phase, damit Start und Bauen nicht gebremst werden
+  const moves = useApp((s) => s.moves);
+  useEffect(() => {
+    if (!loaded || !moves.size) return;
+    const t = setTimeout(() => {
+      const fens: string[] = [];
+      for (const m of moves.values()) {
+        try {
+          fens.push(playUci(m.fen, m.uci).fen);
+        } catch {
+          /* defekter Eintrag */
+        }
+      }
+      void prefetchDeep(fens);
+    }, 8000);
+    return () => clearTimeout(t);
+  }, [loaded, moves]);
   useEffect(() => {
     if (!loaded) return;
     // Studien nur dort neu zählen, wo man die Zahl sieht (braucht ggf. den Studienbaum) – nicht bei jeder Trainingsantwort

@@ -82,6 +82,11 @@ export interface EngineData {
   analysedAt: number;
 }
 
+/** Gründliche Bewertung fürs Training (eigene Tabelle, nicht der Engine-Cache). */
+export interface DeepEval extends EngineData {
+  source: 'cloud' | 'local';
+}
+
 /** FSRS-Zustand als reine Zahlen (Datum in ms) – JSON- und Sync-tauglich. */
 export interface SrsState {
   due: number;

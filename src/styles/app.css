@@ -919,6 +919,10 @@ button.tile:hover:not(:disabled) { translate: 0 -2px; box-shadow: var(--shadow-l
 .trainer[data-phase='wrong'] .cg-wrap { box-shadow: 0 0 0 2px color-mix(in srgb, var(--gap) 80%, transparent), 0 16px 36px -8px rgba(20, 40, 70, 0.28); animation: glowBad 0.6s var(--ease-out); }
 @keyframes glowOk { 0% { box-shadow: 0 0 0 0 rgba(46, 204, 140, 0.9); } 35% { box-shadow: 0 0 0 5px rgba(46, 204, 140, 0.75), 0 0 32px 4px rgba(46, 204, 140, 0.45); } }
 @keyframes glowBad { 0% { box-shadow: 0 0 0 0 var(--gap); } 30% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--gap) 70%, transparent); } }
+.train-nav { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.train-nav .btn.icon { width: 40px; height: 40px; }
+.train-eval { margin: 6px 0 0; font-size: 14px; }
+.train-eval .ev { font: 600 15px var(--display); font-variant-numeric: tabular-nums; }
 .train-feedback { min-height: 130px; padding: 14px 2px; }
 .train-feedback .q { font: 600 18px var(--display); letter-spacing: -0.01em; margin: 4px 0; }
 .train-feedback .q .hint { font: 500 12px var(--body); margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: var(--panel2); vertical-align: 2px; }

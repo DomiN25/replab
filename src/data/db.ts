@@ -3,6 +3,7 @@ import Dexie, { type Table } from 'dexie';
 import type { Tombstone } from '../core/sync';
 import type {
   Card,
+  DeepEval,
   EngineData,
   ExplorerData,
   PositionMark,
@@ -24,6 +25,7 @@ export class RepDB extends Dexie {
   settings!: Table<Settings, string>;
   tombstones!: Table<Tombstone, string>;
   studies!: Table<Study, string>;
+  deepEvals!: Table<DeepEval, string>;
 
   constructor(name = 'replab') {
     super(name);
@@ -54,6 +56,9 @@ export class RepDB extends Dexie {
       });
     // v3: Studien-Reiter (im Sync und in der JSON-Sicherung)
     this.version(3).stores({ studies: 'id, updatedAt' });
+    // v4: gründliche Bewertungen fürs Training (Lichess-Cloud / lokal) – getrennt vom Engine-Cache, der die Lücken-Logik
+    // steuert (Cloud liefert nur eine Linie; im Engine-Cache würde das Kandidaten verstecken). Nur lokal, nicht im Sync.
+    this.version(4).stores({ deepEvals: 'posKey' });
   }
 }
 

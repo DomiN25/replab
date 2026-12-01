@@ -9,7 +9,7 @@ import { repo } from '../data/repo';
 import { answer, createSession, currentStep, isFinished, type Session, type SessionItem } from '../core/session';
 import { isDue, isNew, ratingFor, Scheduler } from '../core/srs';
 import { displaySan, playUci, START_FEN, formatLine, moveNumberPrefix, plyOfFen } from '../core/chess';
-import { buildPool, dueItems, eligibleNew, lineItems, newItems, type Focus } from './training';
+import { buildPool, dueItems, eligibleNew, lineItems, newItems, pathOf, type Focus } from './training';
 import { pathSans, subtreeIds } from '../core/graph';
 import { prefersReducedMotion } from './hooks';
 import type { Card, ReviewLog, TrainingMode } from '../core/types';
@@ -21,6 +21,9 @@ import { useStudySuggestions } from './studySuggest';
 import { TodayRows } from './TodayRows';
 import { buzz } from './theme';
 import { burst } from './burst';
+import { useDeepEval } from './useDeepEval';
+import { whiteScore } from '../core/cloudEval';
+import { formatEval } from '../core/relevance';
 import { activeSession, beginSession, clearSession, pauseSession, persistSession, resumeSession, storedSession, type SavedSession } from './trainingSession';
 
 type Phase = 'context' | 'ask' | 'right' | 'wrong' | 'fixed';
@@ -303,6 +306,12 @@ function Runner({
   const [lastUci, setLastUci] = useState<string | undefined>();
   const askAt = useRef(0);
   const [nextDue, setNextDue] = useState<number | undefined>();
+  /** Zurückgehen: Index in den Stellungen dieser Karte (undefined = aktuelle Stellung, Brett spielbar) */
+  const [view, setView_] = useState<number | undefined>();
+  /** Nach dem Zurückgehen kein automatisches Weiter mehr – stattdessen Knopf */
+  const [browsed, setBrowsed] = useState(false);
+  const autoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const navRef = useRef<{ back: () => void; fwd: () => void }>({ back: () => {}, fwd: () => {} });
   const lastReview = useRef<{ prev: Card; uid: string } | undefined>(undefined);
   const answered = useRef(false);
   const stats = useRef(saved.stats); // dasselbe Objekt wie in der gespeicherten Sitzung
@@ -321,6 +330,8 @@ function Runner({
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => () => clearTimeout(autoTimer.current), []);
+
   const step = currentStep(session);
   const card = step ? [...cards.values()].find((c) => c.id === step.cardId) : undefined;
   const move = card ? moves.get(card.posKey) : undefined;
@@ -333,9 +344,12 @@ function Runner({
   const moveFen = move?.fen;
   const hasMove = !!move;
   const rootFen = graph?.nodes[0].fen ?? START_FEN;
+  // Weg zur Stellung: aus der Sitzung, sonst aus dem aktuellen Graphen (Sitzung vor dem ersten Graphen gestartet).
+  // Als Text gekoppelt – ein neu gerechneter Graph mit gleichem Weg darf die laufende Karte nicht zurücksetzen.
+  const pathKey = (item?.path ?? (card ? pathOf(graph, card.posKey) : undefined))?.join(' ') ?? '';
   const context = useMemo(() => {
     if (!cardId || !hasMove || !moveFen) return [] as { fen: string; uci?: string }[];
-    const path = item?.path;
+    const path = pathKey ? pathKey.split(' ') : undefined;
     if (!path) return [{ fen: moveFen }];
     const fens: { fen: string; uci?: string }[] = [{ fen: rootFen }];
     try {
@@ -347,12 +361,15 @@ function Runner({
       return [{ fen: moveFen }];
     }
     return fens.slice(Math.max(0, fens.length - 1 - settings.srs.contextPlies));
-  }, [cardId, hasMove, moveFen, item, rootFen, settings.srs.contextPlies]);
+  }, [cardId, hasMove, moveFen, pathKey, rootFen, settings.srs.contextPlies]);
 
   // Neuer Schritt → Kontext abspielen
   useEffect(() => {
     if (!step || !context.length) return;
     answered.current = false;
+    clearTimeout(autoTimer.current);
+    setView_(undefined);
+    setBrowsed(false);
     setNextDue(undefined);
     setWrongUci(undefined);
     setPhase('context');
@@ -394,6 +411,7 @@ function Runner({
   // Antwort wird erst beim Weitergehen an die Sitzung gemeldet (sonst springt die Anzeige sofort zur nächsten Karte)
   const pendingAnswer = useRef<boolean | undefined>(undefined);
   const next = useCallback(() => {
+    clearTimeout(autoTimer.current);
     if (pendingAnswer.current === undefined) return;
     answer(session, pendingAnswer.current);
     pendingAnswer.current = undefined;
@@ -487,7 +505,8 @@ function Runner({
       setBoardFen(played.fen);
       setLastUci(played.uci);
       setPhase('right');
-      if (!move.note) setTimeout(() => next(), 750);
+      // ohne Notiz automatisch weiter (etwas länger, damit die Bewertung lesbar ist) – nicht, wenn man gerade blättert
+      if (!move.note && !browsed) autoTimer.current = setTimeout(() => next(), 1400);
     } else {
       stats.current.wrong++;
       setWrongUci(played.uci);
@@ -508,10 +527,13 @@ function Runner({
     [], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  // Enter = weiter
+  // Enter = weiter, ← → = in den Stellungen dieser Karte blättern
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' && (phase === 'right' || phase === 'fixed') && !inertRun) next();
+      if (inertRun) return;
+      if (e.key === 'Enter' && (phase === 'right' || phase === 'fixed')) next();
+      if (e.key === 'ArrowLeft') navRef.current.back();
+      if (e.key === 'ArrowRight') navRef.current.fwd();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -558,6 +580,33 @@ function Runner({
   const progress = session.index / session.steps.length;
   const highlights = phase === 'right' && correctSq ? new Map<Key, string>([[correctSq[1], 'flash-ok']]) : undefined;
 
+  // Zurückgehen: vorgespielte Stellungen dieser Karte, nach der Antwort samt Stellung nach dem eigenen Zug
+  const answeredNow = phase === 'right' || phase === 'fixed';
+  const navList = answeredNow ? [...context, { fen: boardFen, uci: lastUci }] : context;
+  const viewing = view !== undefined && view < navList.length - 1 ? navList[view] : undefined;
+  const at = viewing ? view! : navList.length - 1;
+  const canBack = phase !== 'context' && at > 0;
+  const canFwd = !!viewing;
+  const goBack = () => {
+    if (!canBack) return;
+    clearTimeout(autoTimer.current);
+    setBrowsed(true);
+    setView_(at - 1);
+  };
+  const goFwd = () => {
+    if (canFwd) setView_(at + 1 >= navList.length - 1 ? undefined : at + 1);
+  };
+  navRef.current = { back: goBack, fwd: goFwd };
+  // Bewertung nach dem richtigen Zug (Lichess-Cloud bzw. lokal) – nach der Antwort
+  let evalFen: string | undefined;
+  if (phase === 'right' || phase === 'wrong' || phase === 'fixed') {
+    try {
+      evalFen = playUci(questionFen, move.uci).fen;
+    } catch {
+      evalFen = undefined;
+    }
+  }
+
   return (
     <div
       className="trainer"
@@ -577,16 +626,27 @@ function Runner({
       </div>
       <div className="train-board">
         <Board
-          fen={boardFen}
+          fen={viewing ? viewing.fen : boardFen}
           orientation={rep.color}
-          lastMove={uciSquares(lastUci)}
-          movable={askable ? rep.color : 'none'}
-          shapes={shapes}
+          lastMove={uciSquares(viewing ? viewing.uci : lastUci)}
+          movable={askable && !viewing ? rep.color : 'none'}
+          shapes={viewing ? undefined : shapes}
           onMove={onMove}
-          highlights={highlights}
+          highlights={viewing ? undefined : highlights}
           animationMs={180}
         />
       </div>
+      {phase !== 'context' && navList.length > 1 && (
+        <div className="train-nav">
+          <button className="btn icon" onClick={goBack} disabled={!canBack} aria-label="Stellung zurück (←)" title="Stellung zurück (←)" data-testid="train-back">
+            <Icon name="prev" />
+          </button>
+          <button className="btn icon" onClick={goFwd} disabled={!canFwd} aria-label="Stellung vor (→)" title="Stellung vor (→)" data-testid="train-fwd">
+            <Icon name="next" />
+          </button>
+          {viewing && <span className="hint small">Ansicht – {phase === 'ask' || phase === 'wrong' ? 'zum Ziehen ganz nach vorn' : 'nur ansehen'}</span>}
+        </div>
+      )}
       <div className={`train-feedback ${phase}`} aria-live="polite">
         {phase === 'context' && <p className="hint">Stellung entsteht …</p>}
         {phase === 'ask' && !isShow && (
@@ -608,7 +668,7 @@ function Runner({
             <p className="ok big"><Icon name="check" />Richtig</p>
             {nextDue !== undefined && <p className="hint next-due">Kommt wieder {dueLabel(nextDue)}.</p>}
             {move.note && <p className="note">{move.note}</p>}
-            {move.note && <button className="btn primary big" onClick={next}>Weiter</button>}
+            {(move.note || browsed) && <button className="btn primary big" onClick={next}>Weiter</button>}
           </div>
         )}
         {phase === 'wrong' && (
@@ -631,6 +691,7 @@ function Runner({
             <button className="btn primary big" onClick={next}>Weiter</button>
           </div>
         )}
+        {evalFen && <TrainEval fen={evalFen} san={moveNumberPrefix(ply) + displaySan(move.san, notation)} />}
         {(phase === 'right' || phase === 'wrong' || phase === 'fixed') && <StudyOrigin posKey={card.posKey} uci={move.uci} color={rep.color} ply={ply} />}
         <div className="train-marks" data-testid="train-marks">
           <MarkToggles posKey={card.posKey} compact />
@@ -640,6 +701,24 @@ function Runner({
         </button>
       </div>
     </div>
+  );
+}
+
+/** Bewertung nach dem richtigen Zug – dezent, aus Sicht von Weiß, mit Tiefe und Quelle. */
+function TrainEval({ fen, san }: { fen: string; san: string }) {
+  const { data, running } = useDeepEval(fen, true);
+  const s = whiteScore(fen, data);
+  return (
+    <p className="train-eval" data-testid="train-eval" title="Bewertung aus Sicht von Weiß">
+      <span className="hint">Bewertung nach {san}:</span> <b className="ev">{s ? formatEval(s.cp, s.mate) : running ? '…' : '–'}</b>
+      {data && (
+        <span className="hint small">
+          {' '}
+          Tiefe {data.depth} · {data.source === 'cloud' ? 'Lichess-Cloud' : 'Stockfish'}
+          {running ? ' …' : ''}
+        </span>
+      )}
+    </p>
   );
 }
 
