@@ -933,6 +933,16 @@ button.tile:hover:not(:disabled) { translate: 0 -2px; box-shadow: var(--shadow-l
 @keyframes glowBad { 0% { box-shadow: 0 0 0 0 var(--gap); } 30% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--gap) 70%, transparent); } }
 .train-nav { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .train-nav .btn.icon { width: 40px; height: 40px; }
+.train-nav { min-height: 40px; }
+.auto-switch { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 4px 0 8px; background: none; border: 0; color: var(--muted); font: 500 12px var(--body); cursor: pointer; border-radius: 10px; }
+.auto-switch:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.auto-track { position: relative; width: 34px; height: 20px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 45%, transparent); transition: background 0.15s; flex: none; }
+.auto-track i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel-solid); box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 0.15s; }
+.auto-switch.on .auto-track { background: var(--acc); }
+.auto-switch.on .auto-track i { transform: translateX(14px); }
+.auto-state { min-width: 22px; text-align: left; font-weight: 600; }
+.auto-switch.on .auto-state { color: var(--acc); }
+@media (prefers-reduced-motion: reduce) { .auto-track, .auto-track i { transition: none; } }
 .train-eval { margin: 6px 0 0; font-size: 14px; }
 .train-eval .ev { font: 600 15px var(--display); font-variant-numeric: tabular-nums; }
 .train-feedback { min-height: 130px; padding: 14px 2px; }

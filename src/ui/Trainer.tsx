@@ -311,6 +311,27 @@ function Runner({
   /** Nach dem Zurückgehen kein automatisches Weiter mehr – stattdessen Knopf */
   const [browsed, setBrowsed] = useState(false);
   const autoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** Schalter „Automatisch weiter“ (pro Gerät). Aus = nach jeder Antwort stehen bleiben (Karte in Ruhe ansehen). */
+  const [auto, setAuto_] = useState(loadAuto);
+  const autoRef = useRef(auto);
+  autoRef.current = auto;
+  /** Läuft gerade der Auto-Weiter-Timer? Sonst zeigt die Karte „Weiter“. */
+  const [autoPending, setAutoPending] = useState(false);
+  const stopAuto = () => {
+    clearTimeout(autoTimer.current);
+    setAutoPending(false);
+  };
+  const startAuto = (ms: number) => {
+    clearTimeout(autoTimer.current);
+    setAutoPending(true);
+    autoTimer.current = setTimeout(() => next(), ms);
+  };
+  const toggleAuto = () => {
+    const on = !auto;
+    setAuto_(on);
+    saveAuto(on);
+    if (!on) stopAuto();
+  };
   const navRef = useRef<{ back: () => void; fwd: () => void }>({ back: () => {}, fwd: () => {} });
   const lastReview = useRef<{ prev: Card; uid: string } | undefined>(undefined);
   const answered = useRef(false);
@@ -367,7 +388,7 @@ function Runner({
   useEffect(() => {
     if (!step || !context.length) return;
     answered.current = false;
-    clearTimeout(autoTimer.current);
+    stopAuto();
     setView_(undefined);
     setBrowsed(false);
     setNextDue(undefined);
@@ -412,6 +433,7 @@ function Runner({
   const pendingAnswer = useRef<boolean | undefined>(undefined);
   const next = useCallback(() => {
     clearTimeout(autoTimer.current);
+    setAutoPending(false);
     if (pendingAnswer.current === undefined) return;
     answer(session, pendingAnswer.current);
     pendingAnswer.current = undefined;
@@ -486,7 +508,7 @@ function Runner({
         setPhase('fixed');
         if (step.kind === 'show') {
           pendingAnswer.current = true;
-          setTimeout(() => next(), 500);
+          if (autoRef.current) startAuto(500);
         }
       } else {
         setBoardFen(questionFen);
@@ -506,7 +528,7 @@ function Runner({
       setLastUci(played.uci);
       setPhase('right');
       // ohne Notiz automatisch weiter (etwas länger, damit die Bewertung lesbar ist) – nicht, wenn man gerade blättert
-      if (!move.note && !browsed) autoTimer.current = setTimeout(() => next(), 1400);
+      if (!move.note && !browsed && autoRef.current) startAuto(1400);
     } else {
       stats.current.wrong++;
       setWrongUci(played.uci);
@@ -589,7 +611,7 @@ function Runner({
   const canFwd = !!viewing;
   const goBack = () => {
     if (!canBack) return;
-    clearTimeout(autoTimer.current);
+    stopAuto();
     setBrowsed(true);
     setView_(at - 1);
   };
@@ -636,8 +658,9 @@ function Runner({
           animationMs={180}
         />
       </div>
-      {phase !== 'context' && navList.length > 1 && (
-        <div className="train-nav">
+      <div className="train-nav">
+        {phase !== 'context' && navList.length > 1 && (
+          <>
           <button className="btn icon" onClick={goBack} disabled={!canBack} aria-label="Stellung zurück (←)" title="Stellung zurück (←)" data-testid="train-back">
             <Icon name="prev" />
           </button>
@@ -645,8 +668,24 @@ function Runner({
             <Icon name="next" />
           </button>
           {viewing && <span className="hint small">Ansicht – {phase === 'ask' || phase === 'wrong' ? 'zum Ziehen ganz nach vorn' : 'nur ansehen'}</span>}
-        </div>
-      )}
+          </>
+        )}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={auto}
+          className={`auto-switch ${auto ? 'on' : ''}`}
+          onClick={toggleAuto}
+          title={auto ? 'Nach richtigem Zug automatisch weiter – antippen, um nach jeder Karte anzuhalten' : 'Nach jeder Karte anhalten – antippen für automatisch weiter'}
+          data-testid="train-auto"
+        >
+          <span className="auto-label">Auto-Weiter</span>
+          <span className="auto-track" aria-hidden="true">
+            <i />
+          </span>
+          <span className="auto-state">{auto ? 'an' : 'aus'}</span>
+        </button>
+      </div>
       <div className={`train-feedback ${phase}`} aria-live="polite">
         {phase === 'context' && <p className="hint">Stellung entsteht …</p>}
         {phase === 'ask' && !isShow && (
@@ -668,7 +707,7 @@ function Runner({
             <p className="ok big"><Icon name="check" />Richtig</p>
             {nextDue !== undefined && <p className="hint next-due">Kommt wieder {dueLabel(nextDue)}.</p>}
             {move.note && <p className="note">{move.note}</p>}
-            {(move.note || browsed) && <button className="btn primary big" onClick={next}>Weiter</button>}
+            {!autoPending && <button className="btn primary big" onClick={next}>Weiter</button>}
           </div>
         )}
         {phase === 'wrong' && (
@@ -683,6 +722,12 @@ function Runner({
               </button>
             )}
             {move.note && <p className="note">{move.note}</p>}
+          </div>
+        )}
+        {phase === 'fixed' && isShow && !autoPending && (
+          <div>
+            <p className="ok">Gemerkt.</p>
+            <button className="btn primary big" onClick={next}>Weiter</button>
           </div>
         )}
         {phase === 'fixed' && !isShow && (
@@ -702,6 +747,22 @@ function Runner({
       </div>
     </div>
   );
+}
+
+const AUTO_KEY = 'replab.trainAuto';
+function loadAuto(): boolean {
+  try {
+    return localStorage.getItem(AUTO_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+function saveAuto(on: boolean) {
+  try {
+    localStorage.setItem(AUTO_KEY, on ? '1' : '0');
+  } catch {
+    /* privat/blockiert */
+  }
 }
 
 /** Bewertung nach dem richtigen Zug – dezent, aus Sicht von Weiß, mit Tiefe und Quelle. */

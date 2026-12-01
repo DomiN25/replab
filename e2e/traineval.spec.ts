@@ -42,6 +42,13 @@ test('Training: zurückblättern und Bewertung nach dem Zug', async ({ page }) =
   await page.locator('.nav-top').getByRole('button', { name: 'Training' }).click();
   await page.getByRole('button', { name: /neu lernen/ }).click();
   const trainer = page.locator('.trainer');
+  // Auto-Weiter aus: jede Karte bleibt stehen, bis man „Weiter“ drückt (Einstellung pro Gerät)
+  const sw = page.getByTestId('train-auto');
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  expect(await page.evaluate(() => localStorage.getItem('replab.trainAuto'))).toBe('0');
+  const weiter = trainer.getByRole('button', { name: 'Weiter', exact: true });
 
   // bis zur ersten echten Abfrage mit Vorgeschichte (Lb5 nach 1.e4 e5 2.Sf3 Sc6)
   for (let guard = 0; guard < 20; guard++) {
@@ -51,7 +58,13 @@ test('Training: zurückblättern und Bewertung nach dem Zug', async ({ page }) =
     if (kind === 'ask' && answer === 'f1b5') break;
     const card = await trainer.getAttribute('data-card');
     const phase = await trainer.getAttribute('data-phase');
-    if (kind === 'ask' || phase === 'ask' || kind === 'show') await move(page, answer);
+    if (kind === 'ask' || phase === 'ask' || kind === 'show') {
+      await move(page, answer);
+      await expect(weiter).toBeVisible(); // bleibt stehen
+      await page.waitForTimeout(700);
+      await expect(trainer).toHaveAttribute('data-card', card!);
+      await weiter.click();
+    }
     await expect(trainer).not.toHaveAttribute('data-card', card!, { timeout: 6000 }).catch(() => undefined);
   }
   await expect(trainer).toHaveAttribute('data-phase', 'ask');
@@ -74,4 +87,7 @@ test('Training: zurückblättern und Bewertung nach dem Zug', async ({ page }) =
   await expect(page.getByTestId('train-eval')).toContainText('Bewertung nach 3.Lb5: +0,31');
   await expect(page.getByTestId('train-eval')).toContainText('Tiefe 42 · Lichess-Cloud');
   expect(cloudCalls).toBeGreaterThan(0);
+  await page.waitForTimeout(1800); // kein Auto-Weiter
+  await expect(trainer).toHaveAttribute('data-phase', 'right');
+  await expect(weiter).toBeVisible();
 });
