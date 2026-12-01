@@ -15,6 +15,7 @@ import { adoptable } from '../core/studyCards';
 import { lichessToken, lineFromUcis, loadRepData, reloadRepertoires, selectRepertoire, setLine, setView, toast, useApp } from './store';
 import { repo } from '../data/repo';
 import { buildStudyTree, cutKey, guessColor, pgnOrientation, planImport, studyStart, type ExistingEntry } from '../core/pgn';
+import { coverSummary, pathCoverage, stepState, type RepState, type StepCover } from '../core/repCoverage';
 import { activeChapters, chapterEntry, firstExcluded, keysFrom, nextUnseen, nodeView, readingOrder, skipNotChosen, studyFilter, subtreeSize, type PathStep } from '../core/study';
 import type { ImportPlan } from '../core/pgn';
 import { displaySan, moveNumberPrefix, plyOfFen } from '../core/chess';
@@ -394,6 +395,14 @@ function StudyEditor({ id }: { id: string }) {
   const lastStep = path[path.length - 1];
   const lastMove = lastStep && tree ? tree.nodes.get(lastStep.key)?.moves.find((m) => m.uci === lastStep.uci) : undefined;
   const excluded = tree && st ? firstExcluded(tree, path, st, active, existing) : undefined;
+  // Abgleich mit dem Ziel-Repertoire: bis wohin ist der Weg schon drin, was wäre neu, was liegt außerhalb?
+  const cover = useMemo<StepCover[]>(
+    () =>
+      tree && st && existing.size
+        ? pathCoverage(path.map((p) => ({ key: p.key, uci: p.uci, child: tree.nodes.get(p.key)?.moves.find((m) => m.uci === p.uci)?.child })), st.color, existing)
+        : [],
+    [tree, path, st?.color, existing], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   // Zugleiste: aktuelle Stellung rechts im Blick halten – nur waagerecht (scrollIntoView würde die Seite mitziehen)
   useEffect(() => {
@@ -458,6 +467,7 @@ function StudyEditor({ id }: { id: string }) {
   if (!st || !tree || !node || !view) return <p className="hint pad">Studie wird geladen …</p>;
 
   const sanLabel = (fen: string, san: string) => moveNumberPrefix(plyOfFen(fen)) + displaySan(san, notation);
+  const curCover: RepState = cover[cover.length - 1]?.state ?? 'in';
   const toggleCut = (uci: string) => {
     const k = cutKey(node.key, uci);
     const has = st.cuts.includes(k);
@@ -569,7 +579,7 @@ function StudyEditor({ id }: { id: string }) {
         return (
           <button
             key={i}
-            className={`${i === path.length - 1 ? 'cur' : ''} ${off ? 'off' : ''} ${ctx ? 'ctx' : ''}`}
+            className={`${i === path.length - 1 ? 'cur' : ''} ${off ? 'off' : ''} ${ctx ? 'ctx' : ''} ${cover[i] ? 'rep-' + cover[i].state : ''}`}
             disabled={!!ctx}
             onClick={() => (learning && learn ? learn.goto(learn.idx, i + 1 - learn.line.start.length) : setPath(path.slice(0, i + 1)))}
           >
@@ -579,6 +589,43 @@ function StudyEditor({ id }: { id: string }) {
       })}
     </nav>
   );
+
+  // Abgleich mit dem Ziel-Repertoire als eine Zeile unter der Zugleiste
+  const coverBar = (() => {
+    const tgt = repertoires.find((r) => r.id === targetId);
+    if (!existing.size || !tgt || !path.length) return undefined;
+    const sum = coverSummary(cover);
+    const at = (i: number, san?: string) => {
+      const n = tree.nodes.get(path[i].key)!;
+      return sanLabel(n.fen, san ?? n.moves.find((x) => x.uci === path[i].uci)!.san);
+    };
+    return (
+      <p className={`cover-bar ${sum.kind}`} role="status" data-testid="cover-bar">
+        <i aria-hidden />
+        {sum.kind === 'in' && (
+          <span>
+            Im Repertoire „{tgt.name}“{sum.viaTransposition ? ' – über Zugumstellung' : ''}
+          </span>
+        )}
+        {sum.kind === 'new' && (
+          <span>
+            {sum.from > 0 ? <>Im Repertoire bis {at(sum.from - 1)} · </> : null}
+            <b>{sum.from > 0 ? <>ab {at(sum.from)} neu</> : 'Noch nicht im Repertoire'}</b>
+          </span>
+        )}
+        {sum.kind === 'out' && (
+          <span>
+            <b>Außerhalb</b> – dein Repertoire spielt {at(sum.at, sum.repSan)} statt {at(sum.at)}
+          </span>
+        )}
+        {sum.kind === 'out' && !learn?.on && (
+          <button className="link-btn" onClick={() => setPath(path.slice(0, sum.at))}>
+            Zur Abzweigung
+          </button>
+        )}
+      </p>
+    );
+  })();
 
   const board = (
     <div className="board-row">
@@ -737,7 +784,7 @@ function StudyEditor({ id }: { id: string }) {
                     {m.status === 'alt' && <span className="tag">nicht gewählt</span>}
                     {m.status === 'cut' && <span className="tag gap">entfernt</span>}
                     {impSet.has(cutKey(node.key, m.uci)) && m.status !== 'cut' && <span className="lb imp"><Icon name="star" /> wichtig</span>}
-                    {m.inRep && <span className="tag rep">im Repertoire</span>}
+                    <CoverTag cur={curCover} c={stepState(curCover, node.key, m.uci, st.color, existing, m.child)} on={existing.size > 0} notation={notation} />
                     <small>
                       {m.chapters.length > 1 ? `${m.chapters.length} Kapitel` : tree.chapters[m.chapters[0]]?.name}
                       {size > 1 && ` · ${size} Stellungen`}
@@ -873,6 +920,7 @@ function StudyEditor({ id }: { id: string }) {
             {head}
             {overall}
             {crumbs}
+            {coverBar}
             {board}
             {checking && learn ? (
               <div className="learn-pane">
@@ -904,6 +952,7 @@ function StudyEditor({ id }: { id: string }) {
             {head}
             {overall}
             {crumbs}
+            {coverBar}
             {board}
             {checking && learn ? (
               <CheckPanel learn={learn} tree={tree} notation={notation} />
@@ -1077,4 +1126,23 @@ function restrictPlan(plan: ImportPlan, keys: Set<string>): ImportPlan {
       replaced: entries.filter((e) => e.status === 'replace').length,
     },
   };
+}
+
+/** Zug-Plakette: im Repertoire / neu (würde ergänzt) / außerhalb (das Repertoire spielt hier etwas anderes). */
+function CoverTag({ cur, c, on, notation }: { cur: RepState; c: StepCover; on: boolean; notation: 'de' | 'en' }) {
+  if (!on) return null;
+  if (c.state === 'in') return <span className="tag rep">im Repertoire</span>;
+  if (c.state === 'new' && cur === 'in')
+    return (
+      <span className="tag new" title="Fehlt im Repertoire – würde bei der Übernahme ergänzt">
+        neu
+      </span>
+    );
+  if (c.state === 'out' && cur !== 'out')
+    return (
+      <span className="tag out" title={`Dein Repertoire spielt hier ${displaySan(c.repSan ?? '', notation)}`}>
+        außerhalb
+      </span>
+    );
+  return null;
 }

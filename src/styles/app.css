@@ -407,6 +407,18 @@ main[data-enter] > * > .col-board { animation: pageIn 0.3s var(--ease-out); }
 .crumbs button.ahead { opacity: 0.55; }
 .crumbs button.off { color: var(--opp); text-decoration: underline dashed color-mix(in srgb, var(--opp) 60%, transparent); text-underline-offset: 4px; }
 .crumbs button.off.cur { background: var(--opp-soft); color: var(--opp); }
+/* Abgleich Studie ↔ Repertoire: Strich unter jedem Zug – Mint = drin, Blau = neu, Grau gestrichelt = außerhalb */
+.crumbs button[class*="rep-"] { background-image: linear-gradient(var(--cov), var(--cov)); background-size: calc(100% - 12px) 3px; background-position: 50% calc(100% - 2px); background-repeat: no-repeat; }
+.crumbs button.rep-in { --cov: color-mix(in srgb, var(--me) 75%, transparent); }
+.crumbs button.rep-new { --cov: color-mix(in srgb, var(--acc) 55%, transparent); }
+.crumbs button.rep-out { --cov: transparent; background-image: repeating-linear-gradient(90deg, var(--muted) 0 4px, transparent 4px 8px); opacity: 0.8; }
+.crumbs button.cur[class*="rep-"] { background-color: var(--acc-soft); }
+.cover-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: -4px 0 8px; font-size: 13px; color: var(--muted); }
+.cover-bar > i { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--me); }
+.cover-bar.new > i { background: var(--acc); }
+.cover-bar.out > i { background: transparent; border: 2px dashed var(--muted); width: 7px; height: 7px; }
+.cover-bar b { color: var(--ink); font-weight: 600; }
+.cover-bar .link-btn { font-size: 13px; }
 /* Hinweis: Zugfolge weicht vom eigenen Repertoire ab */
 .outside { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; padding: 10px 12px; border-radius: 14px; font-size: 13px;
   background: var(--opp-soft); border: 1px solid color-mix(in srgb, var(--opp) 35%, transparent); animation: rise 0.3s var(--ease-out); }
@@ -1035,6 +1047,8 @@ main:has(.study-m) { padding-top: 6px; padding-bottom: 8px; }
 .tag.due { color: var(--acc); border-color: color-mix(in srgb, var(--acc) 45%, transparent); background: var(--acc-soft); flex: none; white-space: nowrap; }
 .tag.gap { color: var(--gap); border-color: color-mix(in srgb, var(--gap) 40%, transparent); }
 .tag.rep { color: var(--acc); border-color: color-mix(in srgb, var(--acc) 40%, transparent); }
+.tag.new { color: var(--acc); border-style: dashed; }
+.tag.out { color: var(--muted); border-style: dashed; opacity: 0.85; }
 .study-chapters { list-style: none; margin: 0; padding: 0; }
 .study-chapters li { padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
 .study-chapters li.off { opacity: 0.6; }
