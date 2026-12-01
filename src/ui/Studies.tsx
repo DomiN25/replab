@@ -303,14 +303,23 @@ function StudyEditor({ id }: { id: string }) {
   }, [targetId]);
 
   const tree = useMemo(() => (st ? buildStudyTree(st.pgn) : undefined), [st?.pgn]); // eslint-disable-line react-hooks/exhaustive-deps
-  const active = useMemo(() => (tree && st ? activeChapters(tree, st) : new Set<number>()), [tree, st]);
+  // Nur an die Felder koppeln, die wirklich zählen: Jeder Lernschritt/„gesehen“ erzeugt ein neues Studien-Objekt – hinge
+  // das hier am ganzen Objekt, würden Linienplan, Lesereihenfolge und Übernahme-Plan bei jedem Zug neu gerechnet (Ruckeln).
+  const active = useMemo(
+    () => (tree && st ? activeChapters(tree, st) : new Set<number>()),
+    [tree, st?.color, st?.skipChapters], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   // Übernahme-Plan im Hintergrund (am Handy einige 100 ms bei großen Studien)
-  const deferredSt = useDeferredValue(st);
+  const planInput = useMemo(
+    () => (st ? { pgn: st.pgn, color: st.color, choices: st.choices, cuts: st.cuts, skipChapters: st.skipChapters } : undefined),
+    [st?.pgn, st?.color, st?.choices, st?.cuts, st?.skipChapters], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const deferredIn = useDeferredValue(planInput);
   const fullPlan = useMemo(() => {
-    if (!deferredSt) return undefined;
-    return planImport(deferredSt.pgn, deferredSt.color, existing, new Map(Object.entries(deferredSt.choices)), undefined, studyFilter(deferredSt));
-  }, [deferredSt, existing]);
+    if (!deferredIn) return undefined;
+    return planImport(deferredIn.pgn, deferredIn.color, existing, new Map(Object.entries(deferredIn.choices)), undefined, studyFilter(deferredIn));
+  }, [deferredIn, existing]);
   // Übernahme-Dialog: Umfang wählbar (ganze Studie, bis hierher, ab hier, diese Linie, verstandene Linien)
   const [addScope, setAddScope] = useState<AddScope | undefined>();
   const plan = fullPlan; // Gesamtbilanz (Leiste im Plan/Panel)
