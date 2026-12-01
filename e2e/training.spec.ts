@@ -55,7 +55,10 @@ test('falscher Zug → Relearning genau einmal', async ({ page }) => {
       await expect(page.getByText(/Richtig ist/)).toBeVisible();
       await move(page, answer);
       await expect(trainer).toHaveAttribute('data-phase', 'fixed');
-      await page.getByRole('button', { name: 'Weiter' }).click();
+      // auch nach einem Fehler automatisch weiter
+      await expect
+        .poll(async () => (await page.getByText('Sitzung beendet').isVisible()) || (await trainer.getAttribute('data-phase').catch(() => null)) !== 'fixed', { timeout: 5000 })
+        .toBe(true);
     } else {
       await move(page, answer);
       await expect(trainer).toHaveAttribute('data-phase', /right/);

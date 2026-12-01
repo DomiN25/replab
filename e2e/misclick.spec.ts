@@ -36,7 +36,7 @@ test('Verklicker zurücknehmen', async ({ page }) => {
     await expect(trainer).toHaveAttribute('data-phase', 'wrong');
     await page.getByRole('button', { name: /Verklickt/ }).click();
     await expect(trainer).toHaveAttribute('data-phase', 'fixed');
-    await page.getByRole('button', { name: 'Weiter' }).click();
+    await expect(trainer).not.toHaveAttribute('data-phase', 'fixed', { timeout: 5000 }); // Auto-Weiter
     break;
   }
   expect(await total()).toBe(steps); // keine zusätzliche Wiederholung eingeplant

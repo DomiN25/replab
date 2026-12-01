@@ -487,6 +487,7 @@ function Runner({
     pendingAnswer.current = true;
     setWrongUci(undefined);
     setPhase('fixed');
+    if (autoRef.current && !browsed) startAuto(autoDelay(move.note));
   };
 
   const onMove = (uci: string) => {
@@ -509,7 +510,7 @@ function Runner({
         if (step.kind === 'show') {
           pendingAnswer.current = true;
           if (autoRef.current) startAuto(500);
-        }
+        } else if (autoRef.current && !browsed) startAuto(autoDelay(move.note)); // nach Fehler nachgespielt
       } else {
         setBoardFen(questionFen);
       }
@@ -527,8 +528,8 @@ function Runner({
       setBoardFen(played.fen);
       setLastUci(played.uci);
       setPhase('right');
-      // ohne Notiz automatisch weiter (etwas länger, damit die Bewertung lesbar ist) – nicht, wenn man gerade blättert
-      if (!move.note && !browsed && autoRef.current) startAuto(1400);
+      // automatisch weiter (mit Notiz länger, damit sie lesbar ist) – nicht, wenn man gerade blättert
+      if (!browsed && autoRef.current) startAuto(autoDelay(move.note));
     } else {
       stats.current.wrong++;
       setWrongUci(played.uci);
@@ -707,7 +708,7 @@ function Runner({
             <p className="ok big"><Icon name="check" />Richtig</p>
             {nextDue !== undefined && <p className="hint next-due">Kommt wieder {dueLabel(nextDue)}.</p>}
             {move.note && <p className="note">{move.note}</p>}
-            {!autoPending && <button className="btn primary big" onClick={next}>Weiter</button>}
+            {(!autoPending || move.note) && <button className="btn primary big" onClick={next}>Weiter</button>}
           </div>
         )}
         {phase === 'wrong' && (
@@ -733,7 +734,7 @@ function Runner({
         {phase === 'fixed' && !isShow && (
           <div>
             <p className="ok">Gut – gemerkt.</p>
-            <button className="btn primary big" onClick={next}>Weiter</button>
+            {(!autoPending || move.note) && <button className="btn primary big" onClick={next}>Weiter</button>}
           </div>
         )}
         {evalFen && <TrainEval fen={evalFen} san={moveNumberPrefix(ply) + displaySan(move.san, notation)} />}
@@ -750,6 +751,10 @@ function Runner({
 }
 
 const AUTO_KEY = 'replab.trainAuto';
+/** Wartezeit bis Auto-Weiter: ohne Notiz 1,4 s (Bewertung lesbar), mit Notiz nach Länge, höchstens 8 s. */
+function autoDelay(note?: string): number {
+  return note ? Math.min(8000, 2500 + note.length * 45) : 1400;
+}
 function loadAuto(): boolean {
   try {
     return localStorage.getItem(AUTO_KEY) !== '0';
