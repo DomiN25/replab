@@ -1,8 +1,9 @@
 // Lückentour (geführter Aufbau): bringt dich der Reihe nach zu den Lücken deines Repertoires.
 // Du analysierst, legst deinen Zug fest – und es geht automatisch zur nächsten Lücke weiter.
-// Reihenfolge: „Ast für Ast“ (ähnliche Linien hintereinander), „flachste zuerst“ oder „Linie zu Ende“.
+// Reihenfolge: „Ast für Ast“ (ähnliche Linien hintereinander), „Haupttheorie“ (nur kritische Linien, Hauptvariante zuerst tief),
+// „flachste zuerst“, „Linie zu Ende“ oder „Aus meinen Partien“.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { gapFamilies, nextGap, oppSiblings, openGapCount, type GuideStrategy } from '../core/guide';
+import { gapFamilies, nextGap, oppSiblings, openGapCount, theoryLevel, type GuideStrategy } from '../core/guide';
 import { pathUcis } from '../core/graph';
 import { displaySan, formatLine, playUci, posKeyOf, moveNumberPrefix } from '../core/chess';
 import { Icon } from './Icon';
@@ -25,8 +26,23 @@ export interface GuideState {
 }
 
 export const DEFAULT_GUIDE: GuideState = { active: false, strategy: 'branch', minReach: 0, skipped: [] };
-const STRATEGIES: GuideStrategy[] = ['branch', 'shallow', 'line', 'games'];
-const STRATEGY_LABEL: Record<GuideStrategy, string> = { branch: 'Ast für Ast', shallow: 'flachste zuerst', line: 'Linie zu Ende', games: 'Aus meinen Partien' };
+const STRATEGIES: GuideStrategy[] = ['branch', 'main', 'shallow', 'line', 'games'];
+const STRATEGY_LABEL: Record<GuideStrategy, string> = {
+  branch: 'Ast für Ast',
+  main: 'Haupttheorie',
+  shallow: 'flachste zuerst',
+  line: 'Linie zu Ende',
+  games: 'Aus meinen Partien',
+};
+const STRATEGY_HINT: Partial<Record<GuideStrategy, string>> = {
+  main: 'Nur kritische Linien: erst die Hauptvariante (immer der häufigste Gegnerzug) bis 12 Züge tief, dann häufige oder engine-beste Abweichungen. Seltenes und Schlechtes bleibt draußen.',
+};
+
+/** Theorie-Einordnung der aktuellen Lücke („Haupttheorie“). */
+function theoryLabel(level: number | undefined): string | undefined {
+  if (level === undefined) return undefined;
+  return level === 0 ? 'Hauptvariante' : level === 1 ? 'Nebenvariante' : `Nebenvariante (${level} Abweichungen)`;
+}
 
 function loadPrefs(): Pick<GuideState, 'strategy' | 'minReach'> {
   try {
@@ -155,12 +171,15 @@ export function GuideBar() {
   const stillGap = gapNode?.status === 'gap';
 
   const open = useMemo(
-    () => (graph ? openGapCount(graph, { minReach: guide.minReach, skipped: new Set(guide.skipped), family: guide.family, under: underId(graph, guide.under) }) : 0),
-    [graph, guide.minReach, guide.skipped, guide.family, guide.under],
+    () =>
+      graph
+        ? openGapCount(graph, { strategy: guide.strategy, minReach: guide.minReach, skipped: new Set(guide.skipped), family: guide.family, under: underId(graph, guide.under) })
+        : 0,
+    [graph, guide.strategy, guide.minReach, guide.skipped, guide.family, guide.under],
   );
   const families = useMemo(
-    () => (graph ? gapFamilies(graph, { minReach: guide.minReach, skipped: new Set(guide.skipped), under: underId(graph, guide.under) }) : []),
-    [graph, guide.minReach, guide.skipped, guide.under],
+    () => (graph ? gapFamilies(graph, { strategy: guide.strategy, minReach: guide.minReach, skipped: new Set(guide.skipped), under: underId(graph, guide.under) }) : []),
+    [graph, guide.strategy, guide.minReach, guide.skipped, guide.under],
   );
 
   // Lücke geschlossen (Zug festgelegt, Ende-Marker, Gegnerzug ignoriert) → automatisch weiter
@@ -169,7 +188,7 @@ export function GuideBar() {
     if (!(atGap || justLeft)) return; // Nutzer erkundet frei → nicht wegspringen
     const entry = moves.get(guide.currentKey);
     // „In der Linie bleiben“: erst die Gegnerzüge nach meinem neuen Zug laden
-    if ((guide.strategy === 'line' || guide.strategy === 'games') && entry && gapNode) {
+    if ((guide.strategy === 'line' || guide.strategy === 'games' || guide.strategy === 'main') && entry && gapNode) {
       let child;
       try {
         child = playUci(gapNode.fen, entry.uci);
@@ -206,6 +225,8 @@ export function GuideBar() {
   const lastUci = gapNode?.uci;
   const parentKey = gapNode && gapNode.parent >= 0 ? graph!.nodes[gapNode.parent].posKey : undefined;
   const sans = gapNode && graph ? lineSans(graph, gapNode.id) : [];
+  const main = guide.strategy === 'main';
+  const theory = main && gapId !== undefined && graph ? theoryLabel(theoryLevel(graph, gapId)) : undefined;
 
   return (
     <div className="guide" data-testid="guide">
@@ -236,7 +257,14 @@ export function GuideBar() {
         <div className="guide-opts">
           <label className="field inline">
             <span>Reihenfolge</span>
-            <select aria-label="Strategie" value={guide.strategy} onChange={(e) => setGuide({ strategy: e.target.value as GuideStrategy })}>
+            <select
+              aria-label="Strategie"
+              value={guide.strategy}
+              onChange={(e) => {
+                setGuide({ strategy: e.target.value as GuideStrategy, lastPath: undefined, lastFamily: undefined });
+                setTimeout(() => guideNext(), 0);
+              }}
+            >
               {STRATEGIES.map((s) => (
                 <option key={s} value={s}>
                   {STRATEGY_LABEL[s]}
@@ -263,6 +291,8 @@ export function GuideBar() {
               ))}
             </select>
           </label>
+          {STRATEGY_HINT[guide.strategy] && <p className="hint guide-strategy-hint">{STRATEGY_HINT[guide.strategy]}</p>}
+          {!main && (
           <label className="field inline">
             <span>Erreichbarkeit</span>
             <select aria-label="Mindest-Erreichbarkeit" value={guide.minReach} onChange={(e) => setGuide({ minReach: Number(e.target.value), skipped: snoozedKeys() })}>
@@ -273,10 +303,12 @@ export function GuideBar() {
               <option value={0.02}>≥ 2 %</option>
             </select>
           </label>
+          )}
         </div>
       ) : (
         <button className="guide-sub" onClick={toggleOpts} title="Einstellungen öffnen">
-          {STRATEGY_LABEL[guide.strategy]} · {guide.family ?? 'alle Äste'} · {guide.minReach > 0 ? `≥ ${String(guide.minReach * 100).replace('.', ',')} %` : 'alle Lücken'}
+          {STRATEGY_LABEL[guide.strategy]} · {guide.family ?? 'alle Äste'} ·{' '}
+          {main ? 'nur kritische Linien' : guide.minReach > 0 ? `≥ ${String(guide.minReach * 100).replace('.', ',')} %` : 'alle Lücken'}
         </button>
       )}
       {guide.under !== undefined && graph && underId(graph, guide.under) !== undefined && (
@@ -306,6 +338,11 @@ export function GuideBar() {
       ) : (
         <>
           <p className="guide-line">
+            {theory && (
+              <span className={`tag theory ${theory === 'Hauptvariante' ? 'main' : ''}`} data-testid="guide-theory">
+                {theory}
+              </span>
+            )}
             <span>{formatLine(sans, notation) || 'Grundstellung'}</span>
             {gapNode?.share !== undefined && <small> · Gegner spielt das in {(gapNode.share * 100).toFixed(0)} %</small>}
             {gapNode && (posRes?.get(gapNode.posKey)?.n ?? 0) > 0 && <small className="in-games"> · {posRes!.get(gapNode.posKey)!.n}× in deinen Partien</small>}

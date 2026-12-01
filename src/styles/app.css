@@ -1097,6 +1097,9 @@ main:has(.study-m) { padding-top: 6px; padding-bottom: 8px; }
 .guide-opts select { min-height: 38px; width: 100%; }
 .guide-line { margin: 10px 0 2px; font: 700 20px var(--display); letter-spacing: -0.01em; }
 .guide-line small { color: var(--muted); font: 400 13px var(--body); letter-spacing: 0; }
+.guide-line .tag.theory { vertical-align: 3px; margin-right: 8px; }
+.tag.theory.main { color: var(--acc); border-color: color-mix(in srgb, var(--acc) 45%, transparent); background: var(--acc-soft); }
+.guide-opts .guide-strategy-hint { grid-column: 1 / -1; margin: 0; font-size: 12px; }
 .guide-sibs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 .chip.sib.gap { border-color: var(--line); color: var(--ink); }
 .chip.sib.answered { color: var(--me); }

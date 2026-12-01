@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildGraph, pathSans, pathUcis, type GraphInput } from '../src/core/graph';
-import { gapFamilies, isUnder, nextGap, oppSiblings, openGapCount } from '../src/core/guide';
+import { gapFamilies, isUnder, nextGap, oppSiblings, openGapCount, theoryLevel, theoryTier } from '../src/core/guide';
 import { playSan, START_FEN } from '../src/core/chess';
 import { SETTINGS, explorer, keyAfter } from './helpers';
 
@@ -229,5 +229,66 @@ describe('Lückentour „Aus meinen Partien“', () => {
     expect(pathSans(g, gp!.id)).toEqual(['e4', 'e6']);
     const none = nextGap(g, { strategy: 'games', minReach: 0, skipped: new Set(), seen: () => 0 });
     expect(none!.ply).toBe(2); // Rückfall: flachste
+  });
+});
+
+describe('Lückentour „Haupttheorie“', () => {
+  // 1.e4: e5 50 %, c5 40 %, e6 6 %, b6 4 % – nach 1…e5 2.Sf3: Sc6 80 %, Sf6 20 %
+  const gt = buildGraph({
+    color: 'white',
+    entries: entries([['e4', 'e5', 'Nf3']]),
+    marks: new Map(),
+    explorer: new Map(
+      [
+        explorer(['e4'], [
+          ['e5', 500],
+          ['c5', 400],
+          ['e6', 60],
+          ['b6', 40],
+        ]),
+        explorer(['e4', 'e5', 'Nf3'], [
+          ['Nc6', 800],
+          ['Nf6', 200],
+        ]),
+      ].map((x) => [x.posKey, x]),
+    ),
+    engine: new Map(),
+    settings: SETTINGS,
+  });
+  const idOf = (sans: string[]) => gt.byPosKey.get(keyAfter(sans))!;
+  const opts = (skipped: string[][] = [], lastPath?: string[][]) => ({
+    strategy: 'main' as const,
+    minReach: 0.5, // wird ignoriert
+    skipped: new Set(skipped.map(keyAfter)),
+    lastPath: lastPath?.[0] ? pathUcis(gt, idOf(lastPath[0])) : undefined,
+  });
+
+  it('Stufe: Hauptvariante 0, kritische Abweichung 1, seltene Züge keine Theorie', () => {
+    expect(theoryLevel(gt, idOf(['e4', 'e5', 'Nf3', 'Nc6']))).toBe(0);
+    expect(theoryLevel(gt, idOf(['e4', 'e5', 'Nf3', 'Nf6']))).toBe(1);
+    expect(theoryLevel(gt, idOf(['e4', 'c5']))).toBe(1);
+    expect(theoryLevel(gt, idOf(['e4', 'e6']))).toBeUndefined();
+    expect(gt.byPosKey.has(keyAfter(['e4', 'b6']))).toBe(false); // schon von der Relevanz ausgefiltert
+  });
+
+  it('erst die Hauptvariante in die Tiefe, dann die nächstliegende Nebenvariante, dann die häufigere', () => {
+    expect(nextGap(gt, opts())!.sans).toEqual(['e4', 'e5', 'Nf3', 'Nc6']);
+    const main = [['e4', 'e5', 'Nf3', 'Nc6']];
+    expect(nextGap(gt, opts(main, main))!.sans).toEqual(['e4', 'e5', 'Nf3', 'Nf6']);
+    expect(nextGap(gt, opts([...main, ['e4', 'e5', 'Nf3', 'Nf6']]))!.sans).toEqual(['e4', 'c5']);
+    expect(nextGap(gt, opts([...main, ['e4', 'e5', 'Nf3', 'Nf6'], ['e4', 'c5']]))).toBeUndefined();
+  });
+
+  it('zählt nur kritische Lücken, Mindest-Erreichbarkeit egal', () => {
+    expect(openGapCount(gt, opts())).toBe(3);
+    expect(openGapCount(gt, { ...opts(), strategy: 'shallow' })).toBe(0); // ≥ 50 % schafft keine Lücke
+  });
+
+  it('zu tiefe Lücken rutschen eine Stufe nach hinten', () => {
+    expect(theoryTier(0, 24)).toBe(0);
+    expect(theoryTier(0, 26)).toBe(1);
+    expect(theoryTier(1, 16)).toBe(1);
+    expect(theoryTier(1, 25)).toBe(3);
+    expect(theoryTier(3, 12)).toBe(3);
   });
 });
