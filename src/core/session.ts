@@ -44,6 +44,8 @@ export interface SessionOptions {
   minDistance?: number; // Standard 4 Halbzüge
   relearnGap?: number; // Relearning frühestens nach so vielen Karten (Standard 4)
   rand?: () => number;
+  /** „Linien zusammen“: Reihenfolge der Eingabe beibehalten (schon nach Linien sortiert) statt zu mischen */
+  grouped?: boolean;
 }
 
 export function commonPrefix(a: string[], b: string[]): number {
@@ -121,8 +123,8 @@ export function createSession(mode: TrainingMode, items: SessionItem[], opts: Se
   const map: Record<string, SessionItem> = {};
   for (const it of items) map[it.cardId] = it;
   let steps: Step[];
-  if (mode === 'line') {
-    // Linien-Modus: bewusst in Zugreihenfolge
+  if (mode === 'line' || opts.grouped) {
+    // Linien-Modus bzw. „Linien zusammen“: bewusst in der gegebenen (Zug-)Reihenfolge
     steps = items.map((it) => ({ cardId: it.cardId, kind: 'ask', attempt: 1 }));
   } else {
     // Neu lernen wie Wiederholen: gleich abfragen. Die Züge sind schon festgelegt bzw. in Studien gesehen – der richtige Zug

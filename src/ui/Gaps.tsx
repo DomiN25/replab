@@ -51,16 +51,16 @@ export function Gaps() {
     return groupGaps(list);
   }, [graph, sort, onlyTraps, minReach, onlyMine, stats]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = groups.reduce((s, g) => s + g.gaps.length, 0);
-  // Markierte Linien (wichtig/spannend) mit Anzahl offener Lücken darunter
+  // Markierte Linien (wichtig / weniger wichtig) mit Anzahl offener Lücken darunter
   const marks = useApp((s) => s.marks);
   const critical = useMemo(() => {
     if (!graph) return [];
-    const out: { posKey: string; id: number; sans: string[]; open: number; imp: boolean; sharp: boolean }[] = [];
+    const out: { posKey: string; id: number; sans: string[]; open: number; imp: boolean; minor: boolean }[] = [];
     for (const m of marks.values()) {
-      if (!m.critical && !m.sharp) continue;
+      if (!m.critical && !m.minor) continue;
       const id = graph.byPosKey.get(m.posKey);
       if (id === undefined) continue;
-      out.push({ posKey: m.posKey, id, sans: pathSans(graph, id), open: openGapCount(graph, { minReach: 0, skipped: new Set(), under: id }), imp: !!m.critical, sharp: !!m.sharp });
+      out.push({ posKey: m.posKey, id, sans: pathSans(graph, id), open: openGapCount(graph, { minReach: 0, skipped: new Set(), under: id }), imp: !!m.critical, minor: !!m.minor });
     }
     return out.sort((a, b) => Number(b.imp) - Number(a.imp) || b.open - a.open || a.sans.length - b.sans.length);
   }, [graph, marks]);
@@ -186,7 +186,7 @@ export function Gaps() {
                   <span className="line">{formatLine(c.sans, notation) || 'Grundstellung'}</span>
                   <span className="meta">
                     {c.imp && <span className="lb imp"><Icon name="star" /> Wichtig</span>}
-                    {c.sharp && <span className="lb sharp"><Icon name="bolt" /> Spannend</span>}
+                    {c.minor && <span className="lb minor"><Icon name="down" /> Weniger wichtig</span>}
                     <span className="reach">{c.open ? `${c.open} offene Lücken darunter` : 'darunter alles beantwortet'}</span>
                   </span>
                 </button>
@@ -201,7 +201,7 @@ export function Gaps() {
                 >
                   Ab hier bauen
                 </button>
-                <button className="btn small ghost" aria-label="Markierung entfernen" title="Markierung entfernen" onClick={() => void updateMark(c.posKey, { critical: false, sharp: false })}>
+                <button className="btn small ghost" aria-label="Markierung entfernen" title="Markierung entfernen" onClick={() => void updateMark(c.posKey, { critical: false, sharp: false, minor: false })}>
                   <Icon name="x" />
                 </button>
               </li>

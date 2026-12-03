@@ -1,6 +1,7 @@
 // Auswahl der Karten für eine Sitzung (UI-unabhängig genug, aber braucht Graph + Karten).
 import type { Graph } from '../core/graph';
 import { lineOrder, pathUcis, subtreeIds } from '../core/graph';
+import { theoryLevel } from '../core/guide';
 import type { SessionItem } from '../core/session';
 import { dayKey, isDue, isNew, Scheduler } from '../core/srs';
 import type { Card, RepertoireMove, ReviewLog, Settings } from '../core/types';
@@ -48,13 +49,16 @@ export function pathOf(g: Graph | undefined, posKey: string): string[] | undefin
 /** Vorsprung (in „Tagen Überfälligkeit“) für fällige Karten aus wichtigen Linien – sie kommen in der Sitzung zuerst. */
 export const IMPORTANT_PRIORITY = 30;
 
-/** Fällige Karten: Priorität = Überfälligkeit (Tage) + Erreichwahrscheinlichkeit (+ Vorsprung für wichtige Linien). */
-export function dueItems(pool: Pool, settings: Settings, now: number, g?: Graph, important?: Set<string>): SessionItem[] {
+/**
+ * Fällige Karten: Priorität = Überfälligkeit (Tage) + Erreichwahrscheinlichkeit (+ Vorsprung für wichtige Linien,
+ * Rückstand für weniger wichtige – die fallen bei knappem Tageslimit als Erste heraus).
+ */
+export function dueItems(pool: Pool, settings: Settings, now: number, g?: Graph, important?: Set<string>, minor?: Set<string>): SessionItem[] {
   const limit = Math.max(0, settings.srs.maxReviewsPerDay - pool.reviewsToday);
   const items = pool.due.map((c) => {
     const id = g?.byPosKey.get(c.posKey);
     const reach = id !== undefined ? g!.nodes[id].reach : 0;
-    return { cardId: c.id, posKey: c.posKey, path: pathOf(g, c.posKey), priority: (now - c.srs.due) / 86400_000 + reach + (important?.has(c.posKey) ? IMPORTANT_PRIORITY : 0) };
+    return { cardId: c.id, posKey: c.posKey, path: pathOf(g, c.posKey), priority: (now - c.srs.due) / 86400_000 + reach + (important?.has(c.posKey) ? IMPORTANT_PRIORITY : 0) - (minor?.has(c.posKey) ? IMPORTANT_PRIORITY : 0) };
   });
   items.sort((a, b) => b.priority - a.priority);
   return items.slice(0, limit);
@@ -75,10 +79,10 @@ export function eligibleNew(pool: Pool, settings: Settings, g?: Graph): Card[] {
  * Reihenfolge „reach“: wahrscheinlichste Stellungen zuerst (Eltern vor Kindern, da Erreichbarkeit entlang der Linie
  * nur sinkt) – sinnvoll nach großen Importen. „line“: Linie für Linie (Tiefensuche, häufige Gegnerzüge zuerst).
  */
-export function newItems(pool: Pool, settings: Settings, g?: Graph, extra = 0, important?: Set<string>): SessionItem[] {
+export function newItems(pool: Pool, settings: Settings, g?: Graph, extra = 0, important?: Set<string>, minor?: Set<string>): SessionItem[] {
   const limit = Math.max(0, settings.srs.newPerDay - pool.newToday) + extra;
-  // wichtige Linien zuerst (stabil: innerhalb der Gruppen bleibt die gewählte Reihenfolge)
-  const imp = (c: Card) => (important?.has(c.posKey) ? 1 : 0);
+  // wichtige Linien zuerst, weniger wichtige zuletzt (stabil: innerhalb der Gruppen bleibt die gewählte Reihenfolge)
+  const imp = (c: Card) => (important?.has(c.posKey) ? 1 : minor?.has(c.posKey) ? -1 : 0);
   const eligible = eligibleNew(pool, settings, g);
   if ((settings.srs.newOrder ?? 'reach') === 'reach' && g) {
     const info = (c: Card) => {
@@ -104,39 +108,94 @@ export function newItems(pool: Pool, settings: Settings, g?: Graph, extra = 0, i
   return ordered.slice(0, limit).map((c, i) => ({ cardId: c.id, posKey: c.posKey, path: pathOf(g, c.posKey), priority: -i }));
 }
 
-/** Linien-Modus: zufällige Linie (gewichtet nach Anteil) im Fokus-Ast, alle eigenen Züge darauf. */
-export function lineItems(cards: Card[], g: Graph, startId: number, rand = Math.random): SessionItem[] {
+export interface LineOptions {
+  rand?: () => number;
+  /** Stellungen in wichtigen Linien (samt Weg dorthin) – solche Linien kommen öfter dran */
+  important?: Set<string>;
+  /** Stellungen in weniger wichtigen Linien – kommen selten dran */
+  minor?: Set<string>;
+  /** Endstellungen (posKey) zuletzt geübter Linien – kommen selten dran */
+  recent?: string[];
+}
+
+export interface PickedLine {
+  items: SessionItem[];
+  /** posKey der letzten Stellung der Linie (für „zuletzt geübt“) */
+  endKey: string;
+}
+
+/**
+ * Linien-Modus: eine lange, kritische Linie im Fokus-Ast, alle eigenen Züge darauf.
+ * Kandidaten = alle Linienenden im Ast. Gewicht = (Zahl eigener Züge)² ÷ (1 + Theorie-Stufe) – lange Hauptvarianten
+ * gewinnen, Linien über seltene/schlechte Gegnerzüge (keine Theorie) zählen nur, wenn es nichts anderes gibt.
+ * Wichtig ×3, weniger wichtig ×0,15, zuletzt geübt ×0,2. Zufall gewichtet, damit es nicht immer dieselbe Linie ist.
+ */
+export function lineItems(cards: Card[], g: Graph, startId: number, opts: LineOptions = {}): PickedLine {
+  const rand = opts.rand ?? Math.random;
   const byKey = new Map(cards.map((c) => [c.posKey, c]));
-  const out: SessionItem[] = [];
-  let id = startId;
-  const seen = new Set<number>();
-  for (;;) {
-    const n0 = g.nodes[id];
-    const n = n0.status === 'transposition' ? g.nodes[n0.transposeOf!] : n0;
-    if (seen.has(n.id)) break;
-    seen.add(n.id);
-    if (n.toMove === 'me') {
-      const c = byKey.get(n.posKey);
-      if (c && n.status === 'answered') out.push({ cardId: c.id, posKey: c.posKey, path: pathUcis(g, n.id), priority: 0 });
+  const recent = new Set(opts.recent ?? []);
+  // Linienenden im Ast sammeln (Zugumstellungen enden hier – ihre Fortsetzung steht an anderer Stelle im Baum)
+  const ends: number[] = [];
+  const stack = [startId];
+  while (stack.length) {
+    const id = stack.pop()!;
+    const n = g.nodes[id];
+    if (n.status === 'transposition' || !n.children.length) ends.push(id);
+    else stack.push(...n.children);
+  }
+  const lineOf = (end: number): number[] => {
+    const ids: number[] = [];
+    for (let c = end, guard = 0; c >= 0 && guard < 400; c = g.nodes[c].parent, guard++) {
+      ids.unshift(c);
+      if (c === startId) break;
     }
-    if (!n.children.length) break;
-    if (n.toMove === 'me') id = n.children[0];
-    else {
-      const kids = n.children.map((k) => g.nodes[k]);
-      const total = kids.reduce((s, k) => s + (k.share ?? 0), 0);
-      let r = rand() * (total || kids.length);
-      let pick = kids[kids.length - 1];
-      for (const k of kids) {
-        r -= total ? k.share ?? 0 : 1;
-        if (r <= 0) {
-          pick = k;
-          break;
-        }
-      }
-      id = pick.id;
+    return ids;
+  };
+  const cardIds = (ids: number[]) =>
+    ids.filter((i) => {
+      const n = g.nodes[i];
+      return n.toMove === 'me' && n.status === 'answered' && byKey.has(n.posKey);
+    });
+  const cands = ends
+    .map((end) => {
+      const own = cardIds(lineOf(end));
+      if (!own.length) return undefined;
+      const level = theoryLevel(g, end);
+      const endKey = g.nodes[end].posKey;
+      const keys = own.map((i) => g.nodes[i].posKey);
+      let w = (own.length * own.length) / (1 + (level ?? 6));
+      if (keys.some((k) => opts.important?.has(k))) w *= 3;
+      else if (keys.some((k) => opts.minor?.has(k))) w *= 0.15;
+      if (recent.has(endKey)) w *= 0.2;
+      return { own, endKey, w };
+    })
+    .filter((x): x is { own: number[]; endKey: string; w: number } => !!x);
+  if (!cands.length) return { items: [], endKey: '' };
+  const total = cands.reduce((s, c) => s + c.w, 0);
+  let r = rand() * total;
+  let pick = cands[cands.length - 1];
+  for (const c of cands) {
+    r -= c.w;
+    if (r <= 0) {
+      pick = c;
+      break;
     }
   }
-  return out;
+  return {
+    endKey: pick.endKey,
+    items: pick.own.map((i) => {
+      const c = byKey.get(g.nodes[i].posKey)!;
+      return { cardId: c.id, posKey: c.posKey, path: pathUcis(g, i), priority: 0 };
+    }),
+  };
+}
+
+/** „Linien zusammen“: Karten in Linien-Reihenfolge (Tiefensuche, häufige Gegnerzüge zuerst) statt gemischt. */
+export function groupByLine(items: SessionItem[], g: Graph | undefined): SessionItem[] {
+  if (!g) return items;
+  const idx = new Map<string, number>();
+  lineOrder(g).forEach((id, i) => idx.set(g.nodes[id].posKey, i));
+  return [...items].sort((a, b) => (idx.get(a.posKey) ?? Infinity) - (idx.get(b.posKey) ?? Infinity));
 }
 
 export interface Prepared {

@@ -38,8 +38,10 @@ export interface PositionMark {
   label?: string;
   /** „Wichtig“ (Stern): gilt für die Linie ab hier – öfter abgefragt, Einstieg für „ab hier weiterbauen“. */
   critical?: boolean;
-  /** „Spannend“ (Blitz): scharfe/interessante Linie ab hier – zum Wiederfinden, im Training angezeigt. */
+  /** „Spannend“ (Blitz): alt, in der Oberfläche nicht mehr angeboten (Daten bleiben erhalten). */
   sharp?: boolean;
+  /** „Weniger wichtig“: gilt für die Linie ab hier – seltener (niedrigere Ziel-Erinnerung) und zuletzt abgefragt. */
+  minor?: boolean;
   /** Notiz zu einer Stellung, in der der Gegner gerade gezogen hat (z. B. Studienkommentar). */
   note?: string;
   updatedAt: number;

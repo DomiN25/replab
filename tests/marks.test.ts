@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildGraph, type GraphInput } from '../src/core/graph';
-import { importantRetention, markedLines, trainImportant } from '../src/core/marks';
+import { importantRetention, markedLines, minorRetention, trainImportant } from '../src/core/marks';
 import { playSan, START_FEN } from '../src/core/chess';
 import { SETTINGS, explorer, keyAfter } from './helpers';
 
@@ -43,6 +43,17 @@ describe('Markierte Linien', () => {
     const m = markedLines(undefined, [{ repertoireId: 'r', posKey: 'x', sharp: true, updatedAt: 0 }]);
     expect([...m.sharp]).toEqual(['x']);
     expect(m.important.size).toBe(0);
+  });
+  it('weniger wichtig gilt für die Linie darunter, wichtig (samt Weg dorthin) hat Vorrang', () => {
+    const m = markedLines(g, [
+      { repertoireId: 'r', posKey: keyAfter(['e4']), minor: true, updatedAt: 0 },
+      { repertoireId: 'r', posKey: keyAfter(['e4', 'c5']), critical: true, updatedAt: 0 },
+    ]);
+    expect(m.minor.has(keyAfter(['e4', 'e5']))).toBe(true);
+    expect(m.minor.has(keyAfter(['e4', 'c5']))).toBe(false);
+    expect(m.minor.has(keyAfter(['e4']))).toBe(false); // Weg zu 1…c5
+    expect(minorRetention(0.9)).toBeCloseTo(0.82);
+    expect(minorRetention(0.75)).toBe(0.7);
   });
   it('höhere Ziel-Erinnerung, gedeckelt', () => {
     expect(importantRetention(0.9)).toBeCloseTo(0.95);

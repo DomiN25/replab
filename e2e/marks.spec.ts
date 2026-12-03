@@ -35,7 +35,7 @@ test('Training: Studien-Herkunft und Markieren', async ({ page }) => {
   await expect(page.getByTestId('study-origin')).toContainText('Mein Lieblingszug');
 
   // als wichtig markieren → Plakette in der Abfrage
-  const imp = page.getByTestId('train-marks').getByRole('button', { name: 'Wichtig' });
+  const imp = page.getByTestId('train-marks').getByRole('button', { name: 'Wichtig', exact: true });
   await imp.click();
   await expect(imp).toHaveAttribute('aria-pressed', 'true');
 });

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildGraph, type GraphInput } from '../src/core/graph';
 import { playSan, START_FEN } from '../src/core/chess';
 import { newSrs } from '../src/core/srs';
-import { buildPool, dueItems, eligibleNew, newItems } from '../src/ui/training';
+import { buildPool, dueItems, eligibleNew, groupByLine, lineItems, newItems } from '../src/ui/training';
 import { DEFAULT_SETTINGS, type Card, type Settings } from '../src/core/types';
 import { SETTINGS, explorer, keyAfter } from './helpers';
 
@@ -63,5 +63,54 @@ describe('Neue Karten', () => {
     expect(eligibleNew(pool, s, g).map((c) => sansOf(c.posKey))).toEqual(expect.arrayContaining(['Start', 'e5', 'c5']));
     expect(eligibleNew(pool, s, g)).toHaveLength(3); // 1…a6 (5 %) wartet
     expect(newItems(pool, s, g).map((i) => sansOf(i.posKey))).not.toContain('a6');
+  });
+});
+
+describe('Weniger wichtig, Linie üben, Linien zusammen', () => {
+  const pool = buildPool(cards, [], DEFAULT_SETTINGS, Date.now(), g);
+  const keyOf = (san: string) => [...ent.keys()].find((k) => sansOf(k) === san)!;
+
+  it('weniger wichtige Karten kommen zuletzt (neu und fällig)', () => {
+    const e5 = keyOf('e5');
+    const items = newItems(pool, settings({ newOrder: 'reach', newPerDay: 10 }), g, 0, undefined, new Set([e5]));
+    expect(sansOf(items[items.length - 1].posKey)).toBe('e5');
+    const due = dueItems({ ...pool, due: cards, fresh: [] }, DEFAULT_SETTINGS, Date.now(), g, undefined, new Set([e5]));
+    expect(sansOf(due[due.length - 1].posKey)).toBe('e5');
+  });
+
+  // kleiner deterministischer Zufall
+  const lcg = (seed: number) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const count = (opts: Parameters<typeof lineItems>[3] = {}) => {
+    const n: Record<string, number> = {};
+    const rand = lcg(7);
+    for (let i = 0; i < 600; i++) {
+      const p = lineItems(cards, g, 0, { ...opts, rand });
+      const opp = sansOf(p.items[1].posKey);
+      n[opp] = (n[opp] ?? 0) + 1;
+    }
+    return n;
+  };
+
+  it('Linie üben: Hauptvariante am häufigsten, Linien über seltene Züge selten; ganze Linie in Zugfolge', () => {
+    const p = lineItems(cards, g, 0, { rand: () => 0.5 });
+    expect(p.items.map((i) => sansOf(i.posKey))[0]).toBe('Start');
+    expect(p.items).toHaveLength(2);
+    const n = count();
+    expect(n.e5).toBeGreaterThan(n.c5);
+    expect(n.c5).toBeGreaterThan(n.a6);
+  });
+
+  it('Linie üben: zuletzt geübte Linie seltener, wichtige öfter', () => {
+    const e5End = lineItems(cards, g, 0, { rand: () => 0 });
+    const base = count();
+    const end = [...Array(50)].map(() => lineItems(cards, g, 0, { rand: Math.random })).find((p) => sansOf(p.items[1].posKey) === 'e5')!.endKey;
+    expect(e5End.endKey).toBeTruthy();
+    expect(count({ recent: [end] }).e5).toBeLessThan(base.e5);
+    expect(count({ important: new Set([keyOf('a6')]) }).a6).toBeGreaterThan(base.a6);
+  });
+
+  it('Linien zusammen: Tiefensuche, häufige Gegnerzüge zuerst', () => {
+    const items = cards.map((c, i) => ({ cardId: c.id, posKey: c.posKey, priority: i }));
+    expect(groupByLine([...items].reverse(), g).map((i) => sansOf(i.posKey))).toEqual(['Start', 'e5', 'c5', 'a6']);
   });
 });

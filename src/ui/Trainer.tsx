@@ -8,15 +8,15 @@ import { currentRep, gotoPosKey, loadRepData, setView, toast, useApp } from './s
 import { repo } from '../data/repo';
 import { answer, createSession, currentStep, isFinished, type Session, type SessionItem } from '../core/session';
 import { isDue, isNew, ratingFor, Scheduler } from '../core/srs';
-import { displaySan, playUci, START_FEN, formatLine, moveNumberPrefix, plyOfFen } from '../core/chess';
-import { buildPool, dueItems, eligibleNew, lineItems, newItems, pathOf, type Focus } from './training';
+import { displaySan, playUci, START_FEN, formatLine, moveNumberPrefix, plyOfFen, posKeyOf } from '../core/chess';
+import { buildPool, dueItems, eligibleNew, groupByLine, lineItems, newItems, pathOf, type Focus } from './training';
 import { pathSans, subtreeIds } from '../core/graph';
 import { prefersReducedMotion } from './hooks';
 import type { Card, ReviewLog, TrainingMode } from '../core/types';
 import { Icon } from './Icon';
 import { useInert } from './inert';
-import { LineBadges, MarkToggles, useLineMarks } from './lineMarks';
-import { importantRetention, trainImportant } from '../core/marks';
+import { MarkToggles, useLineMarks } from './lineMarks';
+import { importantRetention, minorRetention, trainImportant } from '../core/marks';
 import { useStudySuggestions } from './studySuggest';
 import { TodayRows } from './TodayRows';
 import { buzz } from './theme';
@@ -35,6 +35,12 @@ export function Trainer() {
   const settings = useApp((s) => s.settings);
   const [logs, setLogs] = useState<ReviewLog[]>([]);
   const [focus, setFocus] = useState<Focus>({});
+  /** Reihenfolge der Karten: gemischt (Standard) oder „Linien zusammen“ (pro Gerät gemerkt) */
+  const [grouped, setGrouped_] = useState(() => readFlag(ORDER_KEY, false));
+  const setGrouped = (on: boolean) => {
+    setGrouped_(on);
+    writeFlag(ORDER_KEY, on);
+  };
   // Laufende Sitzung überlebt Reiterwechsel (Speicher) und Neuladen (localStorage → „Fortsetzen“)
   const [saved, setSaved] = useState<SavedSession | undefined>(() => activeSession(rep?.id));
   const [stored, setStored] = useState<SavedSession | undefined>(() => (activeSession(rep?.id) ? undefined : storedSession(rep?.id)));
@@ -55,12 +61,12 @@ export function Trainer() {
   const lm = useLineMarks();
   // wichtige Linien samt Weg dorthin
   const imp = useMemo(() => trainImportant(lm), [lm]);
-  const due = useMemo(() => dueItems(pool, settings, now, graph, imp), [pool, settings, now, graph, imp]);
-  const fresh = useMemo(() => newItems(pool, settings, graph, 0, imp), [pool, settings, graph, imp]);
+  const due = useMemo(() => dueItems(pool, settings, now, graph, imp, lm.minor), [pool, settings, now, graph, imp, lm.minor]);
+  const fresh = useMemo(() => newItems(pool, settings, graph, 0, imp, lm.minor), [pool, settings, graph, imp, lm.minor]);
   const eligibleCount = useMemo(() => eligibleNew(pool, settings, graph).length, [pool, settings, graph]);
   const deferredCount = pool.fresh.length - eligibleCount; // unter der Mindest-Erreichbarkeit zurückgestellt
   // Über das Tageslimit hinaus: 10 weitere neue Karten (falls noch welche da sind)
-  const extraNew = useMemo(() => (fresh.length === 0 && eligibleCount > 0 ? newItems(pool, settings, graph, 10, imp) : []), [fresh.length, eligibleCount, pool, settings, graph, imp]);
+  const extraNew = useMemo(() => (fresh.length === 0 && eligibleCount > 0 ? newItems(pool, settings, graph, 10, imp, lm.minor) : []), [fresh.length, eligibleCount, pool, settings, graph, imp, lm.minor]);
 
   // Fokus-Äste mit Anzahl fälliger Karten
   const families = useMemo(() => {
@@ -112,14 +118,18 @@ export function Trainer() {
     if (!items.length) return;
     if (!rep) return;
     setStored(undefined);
-    setSaved(beginSession(rep.id, createSession(mode, items)));
+    const group = grouped && mode !== 'line';
+    setSaved(beginSession(rep.id, createSession(mode, group ? groupByLine(items, graph) : items, { grouped: group })));
   }
 
   const startLine = () => {
     if (!graph) return;
     const startId = focus.nodeId ?? 0;
-    const items = lineItems(cardList, graph, startId);
-    start('line', items);
+    const recent = readRecentLines();
+    const picked = lineItems(cardList, graph, startId, { important: imp, minor: lm.minor, recent });
+    if (!picked.items.length) return toast('Keine gelernte Linie in diesem Ast.', 'info');
+    writeRecentLines([picked.endKey, ...recent.filter((k) => k !== picked.endKey)].slice(0, 8));
+    start('line', picked.items);
   };
 
   if (saved) {
@@ -234,7 +244,7 @@ export function Trainer() {
         <button className="tile" disabled={!graph} onClick={startLine}>
           <b><Icon name="tree" /></b>
           <span>Linie üben</span>
-          <small>eine zufällige Linie deines Repertoires von vorn durchspielen – nur Fehler zählen</small>
+          <small>eine lange, kritische Linie am Stück durchspielen (Hauptvarianten und Wichtiges öfter) – nur Fehler zählen</small>
         </button>
       </div>
       <TodayRows />
@@ -252,6 +262,13 @@ export function Trainer() {
             {families.map((f) => (
               <option key={f.id} value={f.id}>{f.label}</option>
             ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Reihenfolge</span>
+          <select value={grouped ? 'lines' : 'mixed'} onChange={(e) => setGrouped(e.target.value === 'lines')} data-testid="train-order">
+            <option value="mixed">gemischt (abwechselnd verschiedene Linien)</option>
+            <option value="lines">Linien zusammen (ähnliche Stellungen hintereinander)</option>
           </select>
         </label>
         <label className="check">
@@ -339,7 +356,11 @@ function Runner({
   const scheduler = useMemo(() => new Scheduler(settings.srs.desiredRetention), [settings.srs.desiredRetention]);
   // Wichtige Linien: höhere Ziel-Erinnerung → kürzere Abstände, also öfter abgefragt
   const schedulerImp = useMemo(() => new Scheduler(importantRetention(settings.srs.desiredRetention)), [settings.srs.desiredRetention]);
+  // Weniger wichtige Linien: niedrigere Ziel-Erinnerung → längere Abstände, also seltener abgefragt
+  const schedulerMinor = useMemo(() => new Scheduler(minorRetention(settings.srs.desiredRetention)), [settings.srs.desiredRetention]);
   const lm = useLineMarks();
+  /** Stellung nach meinem letzten richtigen Zug – schließt die nächste Karte daran an, wird nur der Gegnerzug gespielt */
+  const prevEnd = useRef<string | undefined>(undefined);
   const impRun = useMemo(() => trainImportant(lm), [lm]);
   // Fokus-Modus am Handy: Brett ganz oben. Block-Körper nötig – scrollTo gibt in neuem Chromium ein Promise zurück,
   // das React sonst als Aufräumfunktion aufrufen würde (Absturz).
@@ -395,7 +416,11 @@ function Runner({
     setWrongUci(undefined);
     setPhase('context');
     const instant = prefersReducedMotion() || context.length === 1;
-    const startIdx = instant ? context.length - 1 : 0;
+    // Schließt die Karte an meinen letzten Zug an (Linie, „Linien zusammen“)? Dann nur noch den Gegnerzug zeigen.
+    const cont = prevEnd.current;
+    prevEnd.current = undefined;
+    const contIdx = cont ? context.findIndex((c) => posKeyOf(c.fen) === cont) : -1;
+    const startIdx = instant ? context.length - 1 : contIdx >= 0 ? contIdx : 0;
     setCtxIdx(startIdx);
     setBoardFen(context[startIdx].fen);
     setLastUci(context[startIdx].uci);
@@ -417,7 +442,7 @@ function Runner({
         setPhase('ask');
         askAt.current = performance.now();
       }
-    }, ctxIdx === 0 ? 650 : 520);
+    }, ctxIdx === 0 ? 650 : 450);
     return () => clearTimeout(t);
   }, [phase, ctxIdx, context]);
 
@@ -453,7 +478,7 @@ function Runner({
     if (mode === 'line' && correct) return;
     const fresh = await repo.db.cards.get(card.id);
     if (!fresh) return;
-    const srs = (impRun.has(fresh.posKey) ? schedulerImp : scheduler).review(fresh.srs, mode === 'line' ? 1 : rating, Date.now());
+    const srs = (impRun.has(fresh.posKey) ? schedulerImp : lm.minor.has(fresh.posKey) ? schedulerMinor : scheduler).review(fresh.srs, mode === 'line' ? 1 : rating, Date.now());
     if (correct) setNextDue(srs.due);
     const uid = await repo.saveReview(fresh, srs, {
       cardId: card.id,
@@ -487,7 +512,7 @@ function Runner({
     pendingAnswer.current = true;
     setWrongUci(undefined);
     setPhase('fixed');
-    if (autoRef.current && !browsed) startAuto(AUTO_MS);
+    if (autoRef.current && !browsed) startAuto(session.mode === 'line' ? AUTO_MS_LINE : AUTO_MS);
   };
 
   const onMove = (uci: string) => {
@@ -507,10 +532,11 @@ function Runner({
         setBoardFen(played.fen);
         setLastUci(played.uci);
         setPhase('fixed');
+        prevEnd.current = posKeyOf(played.fen);
         if (step.kind === 'show') {
           pendingAnswer.current = true;
           if (autoRef.current) startAuto(500);
-        } else if (autoRef.current && !browsed) startAuto(AUTO_MS); // nach Fehler nachgespielt
+        } else if (autoRef.current && !browsed) startAuto(session.mode === 'line' ? AUTO_MS_LINE : AUTO_MS); // nach Fehler nachgespielt
       } else {
         setBoardFen(questionFen);
       }
@@ -528,8 +554,9 @@ function Runner({
       setBoardFen(played.fen);
       setLastUci(played.uci);
       setPhase('right');
+      prevEnd.current = posKeyOf(played.fen);
       // automatisch weiter – nicht, wenn man gerade blättert
-      if (!browsed && autoRef.current) startAuto(AUTO_MS);
+      if (!browsed && autoRef.current) startAuto(session.mode === 'line' ? AUTO_MS_LINE : AUTO_MS);
     } else {
       stats.current.wrong++;
       setWrongUci(played.uci);
@@ -691,8 +718,7 @@ function Runner({
         {phase === 'context' && <p className="hint">Stellung entsteht …</p>}
         {phase === 'ask' && !isShow && (
           <p className="q">
-            {step.attempt === 2 ? 'Nochmal: ' : ''}Dein Zug? <span className="hint">{session.mode === 'line' ? 'Linie' : session.mode === 'new' ? 'Neu' : 'Wiederholung'}</span>{' '}
-            <LineBadges posKey={card.posKey} lm={lm} />
+            {step.attempt === 2 ? 'Nochmal: ' : ''}Dein Zug? <span className="hint">{session.mode === 'line' ? 'Linie' : session.mode === 'new' ? 'Neu' : 'Wiederholung'}</span>
           </p>
         )}
         {isShow && phase !== 'context' && phase !== 'fixed' && (
@@ -751,8 +777,44 @@ function Runner({
 }
 
 const AUTO_KEY = 'replab.trainAuto';
-/** Wartezeit bis Auto-Weiter: immer 1,4 s (Erfolg kurz sichtbar), auch mit Notiz – wer lesen will, schaltet Auto-Weiter aus. */
+/** Wartezeit bis Auto-Weiter: 1,4 s (Erfolg kurz sichtbar), auch mit Notiz – wer lesen will, schaltet Auto-Weiter aus. */
 const AUTO_MS = 1400;
+/** Linie üben: gleich weiter mit dem Gegnerzug */
+const AUTO_MS_LINE = 500;
+
+const ORDER_KEY = 'replab.trainGrouped';
+const RECENT_KEY = 'replab.lineRecent';
+function readFlag(key: string, def: boolean): boolean {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? def : v === '1';
+  } catch {
+    return def;
+  }
+}
+function writeFlag(key: string, on: boolean) {
+  try {
+    localStorage.setItem(key, on ? '1' : '0');
+  } catch {
+    /* privat/blockiert */
+  }
+}
+/** Endstellungen der zuletzt geübten Linien (Linie üben wählt sie seltener) */
+function readRecentLines(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function writeRecentLines(keys: string[]) {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(keys));
+  } catch {
+    /* privat/blockiert */
+  }
+}
 function loadAuto(): boolean {
   try {
     return localStorage.getItem(AUTO_KEY) !== '0';
