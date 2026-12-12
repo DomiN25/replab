@@ -376,6 +376,25 @@ const Page = memo(function Page({ v, active, repId }: { v: View; active: boolean
   );
 });
 
+/**
+ * „Heute“: Trainingsstart (bzw. laufende Sitzung) und darunter der Überblick. Der Überblick bleibt dieselbe Komponente –
+ * auch beim Einstieg ohne Repertoire (Willkommen), damit z. B. der Konflikt-Dialog nach „Startrepertoire laden“ nicht
+ * verschwindet, sobald das erste Repertoire existiert. Während einer Sitzung ist er ausgeblendet.
+ */
+function Heute({ repId }: { repId?: string }) {
+  const hasRep = useApp((s) => s.repertoires.length > 0);
+  const inSession = useApp((s) => !!s.inSession);
+  // ein gemeinsamer Wurzelknoten: die Seite gleitet als Ganzes herein (zwei Geschwister animierten doppelt)
+  return (
+    <div className="heute">
+      {hasRep && <Trainer key={repId} />}
+      <div hidden={hasRep && inSession}>
+        <Home embedded={hasRep} />
+      </div>
+    </div>
+  );
+}
+
 /** Seiteninhalt je Ansicht. */
 function pageFor(view: View, repId?: string): ReactNode {
   switch (view) {
@@ -387,7 +406,7 @@ function pageFor(view: View, repId?: string): ReactNode {
       return <Gaps />;
     // key: Repertoirewechsel setzt die Trainingsseite sauber neu auf (Sitzung, Fokus)
     case 'train':
-      return <Trainer key={repId} />;
+      return <Heute repId={repId} />;
     case 'studies':
       return <Studies />;
     case 'settings':

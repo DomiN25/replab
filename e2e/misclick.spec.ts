@@ -17,7 +17,7 @@ test('Verklicker zurücknehmen', async ({ page }) => {
   await dlg.getByRole('button', { name: 'Vorschau' }).click();
   await dlg.getByRole('button', { name: 'Importieren' }).click();
   await expect(dlg).toHaveCount(0);
-  await page.locator('.nav-top').getByRole('button', { name: 'Training' }).click();
+  await page.locator('.nav-top').getByRole('button', { name: 'Heute' }).click();
   await page.getByRole('button', { name: /neu lernen/ }).click();
 
   const trainer = page.locator('.trainer');

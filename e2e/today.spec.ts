@@ -19,7 +19,7 @@ test('fällige Karten eines anderen Repertoires erscheinen auf Start und am Reit
   await expect(dlg).toHaveCount(0);
 
   // drei neue Karten lernen (alles richtig)
-  await page.locator('.nav-top').getByRole('button', { name: 'Training' }).click();
+  await page.locator('.nav-top').getByRole('button', { name: 'Heute' }).click();
   await page.getByRole('button', { name: /neu lernen/ }).click();
   const trainer = page.locator('.trainer');
   for (let guard = 0; guard < 20; guard++) {
@@ -71,7 +71,7 @@ test('fällige Karten eines anderen Repertoires erscheinen auf Start und am Reit
   }
   await expect(rows).toContainText('Heute Weiß');
   await expect(rows.locator('.today-row b')).toHaveText('3');
-  await expect(page.locator('.nav-bottom button', { hasText: 'Training' }).locator('.nav-badge')).toHaveText('3');
+  await expect(page.locator('.nav-bottom button', { hasText: 'Heute' }).locator('.nav-badge')).toHaveText('3');
 
   // Tipp auf die Zeile: Repertoire wechseln und Wiederholung starten
   await rows.getByRole('button', { name: /Heute Weiß/ }).click();

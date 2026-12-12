@@ -19,7 +19,6 @@ import { MarkToggles, useLineMarks } from './lineMarks';
 import { importantRetention, minorRetention, trainImportant } from '../core/marks';
 import { useStudySuggestions } from './studySuggest';
 import { TodayRows } from './TodayRows';
-import { Home } from './Home';
 import { buzz } from './theme';
 import { burst } from './burst';
 import { useDeepEval } from './useDeepEval';
@@ -44,6 +43,11 @@ export function Trainer() {
   };
   // Laufende Sitzung überlebt Reiterwechsel (Speicher) und Neuladen (localStorage → „Fortsetzen“)
   const [saved, setSaved] = useState<SavedSession | undefined>(() => activeSession(rep?.id));
+  // „Heute“ blendet den Überblick während einer Sitzung aus
+  useEffect(() => {
+    useApp.setState({ inSession: !!saved });
+    return () => useApp.setState({ inSession: false });
+  }, [saved]);
   const [stored, setStored] = useState<SavedSession | undefined>(() => (activeSession(rep?.id) ? undefined : storedSession(rep?.id)));
   const [version, setVersion] = useState(0);
   const inert = useInert();
@@ -101,6 +105,7 @@ export function Trainer() {
 
   // „Training starten“ auf der Startseite: direkt loslegen (fällige zuerst, sonst neue), sobald die Zahlen stehen
   const drill = useApp((s) => s.trainDrill);
+  const autoReq = useApp((s) => !!s.trainAuto); // „Auch heute fällig“ auf Heute: Start auch ohne Seitenwechsel
   useEffect(() => {
     if (inert || !logsLoaded || !rep) return;
     if (drill?.length) {
@@ -115,10 +120,10 @@ export function Trainer() {
     if (stored) return; // angefangene Sitzung hat Vorrang – Nutzer entscheidet
     if (due.length) start('due', due);
     else if (fresh.length) start('new', fresh);
-  }, [logsLoaded, inert, drill]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [logsLoaded, inert, drill, autoReq]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Noch kein Repertoire: Einstieg (Willkommen) statt leerer Trainingsseite
-  if (!rep) return <Home />;
+  if (!rep) return null; // ohne Repertoire zeigt „Heute“ den Einstieg (Home)
 
   function start(mode: TrainingMode, items: SessionItem[]) {
     if (!items.length) return;
@@ -275,7 +280,7 @@ export function Trainer() {
             : `Tagespensum ${settings.srs.dailyBudget} für heute geschafft${waiting > 0 ? ` – ${waiting} fällige warten, freiwillig geht mehr` : ''}.`}
         </p>
       )}
-      <TodayRows />
+      <TodayRows autoStart />
       {forecast.learned > 0 && (
         <p className="forecast">
           Insgesamt gelernt: <b>{forecast.learned}</b> Stellungen · kommen wieder: morgen <b>{forecast.tomorrow}</b> · in 7 Tagen <b>{forecast.week}</b>
@@ -315,7 +320,6 @@ export function Trainer() {
           <li>Funktioniert offline. Feineinstellungen unter Einstellungen → Training.</li>
         </ul>
       </details>
-      <Home embedded />
     </div>
   );
 }

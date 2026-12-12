@@ -24,6 +24,6 @@ test('Seed-Import → Galaxie zeigt Äste', async ({ page }) => {
   await expect(page.locator('.galaxy-center')).toContainText('1…c5');
 
   // Listenansicht als Alternative
-  await page.getByRole('button', { name: 'Liste' }).click();
+  await page.getByRole('button', { name: 'Liste', exact: true }).click();
   await expect(page.locator('.tree-row').first()).toBeVisible();
 });

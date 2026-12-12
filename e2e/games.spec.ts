@@ -57,7 +57,8 @@ test('Meine Partien: Gegner-Statistik im Repertoire und bei den Lücken', async 
   await expect(rows.nth(1)).toContainText('c5');
   await expect(rows.nth(0)).toContainText('Lücke');
 
-  await page.locator('.nav-top').getByRole('button', { name: /^Lücken/ }).click();
+  await page.locator('.nav-top').getByRole('button', { name: /Repertoire/ }).click();
+  await page.getByTestId('to-gaps').click();
   await expect(page.locator('.gap-groups .gaprow').first()).toContainText('in deinen Partien');
   await page.getByLabel('nur aus meinen Partien').check();
   await expect(page.locator('.gap-groups .gaprow')).toHaveCount(2);
@@ -66,7 +67,7 @@ test('Meine Partien: Gegner-Statistik im Repertoire und bei den Lücken', async 
   await page.goto('/#/settings');
   await page.getByTestId('my-games').locator('summary').click();
   await page.getByTestId('my-games').getByRole('button', { name: 'Entfernen' }).click();
-  await page.locator('.nav-top').getByRole('button', { name: 'Start' }).click();
+  await page.locator('.nav-top').getByRole('button', { name: 'Heute' }).click();
   const home = page.getByTestId('home-load-games');
   await expect(home).toBeVisible();
   await home.getByRole('button', { name: 'Partien laden' }).click();

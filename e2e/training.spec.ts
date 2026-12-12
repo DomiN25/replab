@@ -19,7 +19,7 @@ test('falscher Zug → Relearning genau einmal', async ({ page }) => {
   await dlg.getByRole('button', { name: 'Importieren' }).click();
   await expect(dlg).toHaveCount(0);
 
-  await page.locator('.nav-bottom').getByRole('button', { name: 'Training' }).click();
+  await page.locator('.nav-bottom').getByRole('button', { name: 'Heute' }).click();
   await page.getByRole('button', { name: /neu lernen/ }).click();
 
   const trainer = page.locator('.trainer');

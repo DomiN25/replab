@@ -26,7 +26,7 @@ test('Training: Studien-Herkunft und Markieren', async ({ page }) => {
   await expect(page.locator('.toast')).toContainText('festgelegt');
 
   // Training: neu lernen → nach der Antwort steht die Studie
-  await page.locator('.nav-top').getByRole('button', { name: 'Training' }).click();
+  await page.locator('.nav-top').getByRole('button', { name: 'Heute' }).click();
   await page.getByRole('button', { name: /neu lernen/ }).click();
   const trainer = page.locator('.trainer');
   await expect(trainer).not.toHaveAttribute('data-phase', 'context', { timeout: 15000 });

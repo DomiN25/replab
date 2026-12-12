@@ -19,7 +19,7 @@ test('Sitzung fortsetzen nach Reiterwechsel und Neuladen', async ({ page }) => {
   await expect(dlg).toHaveCount(0);
 
   const nav = (name: string) => page.locator('.nav-top').getByRole('button', { name }).click();
-  await nav('Training');
+  await nav('Heute');
   await page.getByRole('button', { name: /neu lernen/ }).click();
   const trainer = page.locator('.trainer');
   const count = page.locator('.train-top .count');
@@ -33,7 +33,7 @@ test('Sitzung fortsetzen nach Reiterwechsel und Neuladen', async ({ page }) => {
 
   // Reiterwechsel → zurück: dieselbe Stelle
   await nav('Studien');
-  await nav('Training');
+  await nav('Heute');
   await expect(count).toHaveText(progressed);
 
   // Neuladen → Fortsetzen angeboten

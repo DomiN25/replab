@@ -9,7 +9,9 @@ import { SPEED_NAME, type Speed } from '../core/opponentStats';
 import { familyDe, nameDe } from '../core/openings';
 import type { SessionItem } from '../core/session';
 import { bestWorst, errorSpots, openingStats, type OpeningStat } from '../core/openingStats';
-import { lichessToken, lineFromUcis, selectRepertoire, setLine, setView, toast, useApp } from './store';
+import { lichessToken, lineFromUcis, saveSettings, selectRepertoire, setLine, setView, toast, useApp } from './store';
+import { MyGamesCard } from './SettingsView';
+import type { Settings } from '../core/types';
 import { gameKey, loadMyGames, SOURCE_NAME, useMyGames, type GameSource } from './games';
 import type { GameRec } from '../core/opponentStats';
 import { useEco, useReviewedGames, type Row } from './gameRows';
@@ -337,24 +339,20 @@ export function Games() {
         <header className="page-head">
           <h1>Partien</h1>
         </header>
-        <div className="empty card empty-cta">
-          <Icon name="clock" />
-          <p>
-            Noch keine Partien geladen. Trag in den Einstellungen deinen Lichess- oder Chess.com-Namen ein – dann siehst du hier, wo du oder deine Gegner von
-            deiner Vorbereitung abweichen und wie du danach standest.
-          </p>
-          <div className="row-actions center">
-            {settings.ui.lichessUser || settings.ui.chesscomUser ? (
-              <button className="btn primary" disabled={loading} onClick={() => void reload()}>
-                {loading ? 'Lade …' : 'Partien laden'}
-              </button>
-            ) : (
-              <button className="btn primary" onClick={() => setView('settings')}>
-                Zu den Einstellungen
-              </button>
-            )}
-          </div>
-        </div>
+        <p className="hint games-intro">
+          Lade deine Partien von Lichess oder Chess.com – dann siehst du hier, wo du oder deine Gegner von deiner Vorbereitung abweichen und wie du danach
+          standest.
+        </p>
+        {/* Laden direkt hier statt Umweg über die Einstellungen (Nutzertest) */}
+        <MyGamesCard
+          open
+          settings={settings}
+          upd={(fn: (s: Settings) => void) => {
+            const s = structuredClone(settings);
+            fn(s);
+            void saveSettings(s);
+          }}
+        />
       </div>
     );
 

@@ -57,7 +57,8 @@ test('Kritische Stellung markieren und ab hier weiterbauen', async ({ page }) =>
 
   // Liste unter Lücken
   await page.getByRole('button', { name: 'Beenden' }).click();
-  await page.locator('.nav-top').getByRole('button', { name: /^Lücken/ }).click();
+  await page.locator('.nav-top').getByRole('button', { name: /Repertoire/ }).click();
+  await page.getByTestId('to-gaps').click();
   const list = page.getByTestId('critical-list');
   await expect(list).toContainText('1.e4 e5');
   await expect(list).toContainText('1 offene Lücken darunter');

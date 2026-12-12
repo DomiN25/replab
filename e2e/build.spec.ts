@@ -50,7 +50,8 @@ test('Zug festlegen → Lücke verschwindet', async ({ page }) => {
 
   // Lücke „1.e4 e5“ weg; neue Lücken nach 2.Sf3 (Sc6, Sf6) + weiterhin 1…c5
   await expect(page.getByTestId('gap-count')).toHaveText('3');
-  await page.locator('.nav-top').getByRole('button', { name: 'Lücken' }).click();
+  await page.locator('.nav-top').getByRole('button', { name: /Repertoire/ }).click();
+  await page.getByTestId('to-gaps').click();
   const lines = await page.locator('.gapfam .line').allInnerTexts();
   expect(lines.sort()).toEqual(['1.e4 c5', '1.e4 e5 2.Sf3 Sc6', '1.e4 e5 2.Sf3 Sf6']);
 

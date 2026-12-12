@@ -63,6 +63,8 @@ export interface AppState {
   trainAuto?: boolean;
   /** Trainingsseite soll genau diese Stellungen abfragen (z. B. meine Abweichungen aus den Partien) */
   trainDrill?: import('../core/session').SessionItem[];
+  /** Trainingssitzung läuft (Überblick auf „Heute“ ausblenden) */
+  inSession?: boolean;
   /** Partien-Seite soll diese Partie (Row-Key) in der Brett-Ansicht öffnen (Startseite „Letzte Partien“) */
   gameOpen?: string;
   /** Partien-Seite soll mit diesem Reiter öffnen (Startseite → Statistik) */

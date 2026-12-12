@@ -60,6 +60,6 @@ test('Zug zurücknehmen mit doppelter Bestätigung', async ({ page }) => {
   // Wirklich weg – auch nach Neuladen
   await page.reload();
   await expect(page.getByTestId('takeback')).toBeDisabled();
-  await page.locator('.nav-top').getByRole('button', { name: 'Start' }).click();
+  await page.locator('.nav-top').getByRole('button', { name: 'Heute' }).click();
   await expect(page.locator('body')).toContainText('Einträge in „Test Weiß“');
 });

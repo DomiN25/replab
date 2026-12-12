@@ -105,11 +105,12 @@ test('Partien prüfen: Abweichung, Unvorbereitetes, Lücke', async ({ page }) =>
   await page.getByRole('button', { name: 'Pause' }).click();
 
   // Lücken: unvorbereiteter Gegnerzug aus den Partien
-  await page.locator('.nav-top').getByRole('button', { name: 'Lücken' }).click();
+  await page.locator('.nav-top').getByRole('button', { name: /Repertoire/ }).click();
+  await page.getByTestId('to-gaps').click();
   await expect(page.getByTestId('from-games')).toContainText('1.e4 d5');
 
   // Startseite: letzte Partien mit Mini-Brett, Antippen öffnet die Partie am Brett
-  await page.locator('.nav-top').getByRole('button', { name: 'Start' }).click();
+  await page.locator('.nav-top').getByRole('button', { name: 'Heute' }).click();
   const recent = page.getByTestId('home-games');
   await expect(recent.locator('.game-card')).toHaveCount(3);
   await expect(recent.locator('.mini-board cg-board').first()).toBeVisible();

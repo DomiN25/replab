@@ -473,7 +473,8 @@ export function SettingsView() {
 }
 
 /** „Meine Partien“: Lichess- und Chess.com-Partien laden – für die Gegner-Statistik und die Partienprüfung gegen das Repertoire. */
-function MyGamesCard({ settings, upd }: { settings: Settings; upd: (fn: (s: Settings) => void) => void }) {
+/** Lichess-/Chess.com-Namen und „Partien laden“ – in den Einstellungen und (aufgeklappt) direkt auf der Partien-Seite. */
+export function MyGamesCard({ settings, upd, open }: { settings: Settings; upd: (fn: (s: Settings) => void) => void; open?: boolean }) {
   const stored = useMyGames();
   const [busy, setBusy] = useState<{ source: GameSource; n: number } | undefined>();
   const [max, setMax] = useState(300);
@@ -503,7 +504,7 @@ function MyGamesCard({ settings, upd }: { settings: Settings; upd: (fn: (s: Sett
   };
   const total = stored?.games.length ?? 0;
   return (
-    <details className="card fold" data-testid="my-games">
+    <details className="card fold" data-testid="my-games" open={open}>
       <summary>
         <h2>Meine Partien</h2>
         <small>{total ? `${total} geladen` : 'Abweichungen, Fehler, Gegner-Statistik'}</small>
