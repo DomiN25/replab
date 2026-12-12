@@ -1091,7 +1091,7 @@ function AddDialog(p: {
         </select>
       </label>
       {chosen && chosen.stats.replaced > 0 && (
-        <p className="hint warn">{chosen.stats.replaced} vorhandene Züge werden ersetzt – deren Lernstand verfällt.</p>
+        <p className="hint warn">{chosen.stats.replaced === 1 ? '1 vorhandener Zug wird ersetzt – sein Lernstand verfällt.' : `${chosen.stats.replaced} vorhandene Züge werden ersetzt – deren Lernstand verfällt.`}</p>
       )}
       {chosen && chosen.stats.newEntries > 100 && (
         <p className="hint">Viele neue Karten: Im Training kommen zuerst die häufigsten Stellungen (Einstellungen → Training: „Neue Karten erst ab Erreichbarkeit“).</p>
@@ -1100,7 +1100,7 @@ function AddDialog(p: {
       {chosen && (
         <ul className="hint add-rules">
           <li>
-            <b>Kommentare</b> der Studie werden als Notiz zum Zug übernommen{notes > 0 ? ` (${notes} Notizen neu oder ergänzt)` : ''}; vorhandene Notizen bleiben, nichts wird doppelt angehängt.
+            <b>Kommentare</b> der Studie werden als Notiz zum Zug übernommen{notes > 0 ? ` (${notes} ${notes === 1 ? 'Notiz' : 'Notizen'} neu oder ergänzt)` : ''}; vorhandene Notizen bleiben, nichts wird doppelt angehängt.
           </li>
           <li>
             <b>Konflikte</b>: Hat dein Repertoire in einer Stellung schon einen anderen Zug, bleibt <b>dein Zug</b> – der Ast der Studie dazu wird nicht übernommen

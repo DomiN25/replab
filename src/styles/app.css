@@ -1491,3 +1491,5 @@ button.study-progress small { position: relative; color: var(--muted); font-size
   .bs-grip { position: relative; }
   .bs-grip::after { content: ''; position: absolute; inset: -12px -8px; } /* Griff bleibt schmal, Trefferfläche 40 px hoch */
 }
+/* Zurückgeblättert: Rückmeldung gehört zur aktuellen Stellung, nicht zur angezeigten → zurücknehmen */
+.train-feedback.viewing > :not(.train-marks) { opacity: 0.4; }

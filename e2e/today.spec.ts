@@ -52,7 +52,7 @@ test('fällige Karten eines anderen Repertoires erscheinen auf Start und am Reit
           const store = tx.objectStore('cards');
           const all = store.getAll();
           all.onsuccess = () => {
-            for (const c of all.result) store.put({ ...c, srs: { ...c.srs, due: Date.now() - 86400_000 } });
+            for (const c of all.result) store.put({ ...c, srs: { ...c.srs, due: Date.now() - 86400_000, last_review: Date.now() - 2 * 86400_000 } }); // gestern gelernt (heute Gelerntes zählt erst morgen als fällig)
           };
           tx.oncomplete = () => res();
           tx.onerror = () => rej(tx.error);

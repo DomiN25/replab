@@ -141,3 +141,13 @@ describe('Tagespensum', () => {
     expect(duePriority(card(now - 10 * 86400_000, 2), 0.1, now)).toBeGreaterThan(duePriority(card(now - 10 * 86400_000, 90), 0.1, now));
   });
 });
+
+describe('Fällig am selben Tag', () => {
+  it('heute schon abgefragte Karte (Lernschritt in Minuten) zählt erst morgen wieder', () => {
+    const now = Date.now();
+    const c = { ...cards[0], srs: { ...cards[0].srs, state: 3, due: now - 60_000, last_review: now - 11 * 60_000 } };
+    const other = { ...cards[1], srs: { ...cards[1].srs, state: 2, due: now - 60_000, last_review: now - 5 * 86400_000 } };
+    const p = buildPool([c, other], [], DEFAULT_SETTINGS, now, g);
+    expect(p.due.map((x) => x.id)).toEqual([other.id]);
+  });
+});

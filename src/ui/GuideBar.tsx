@@ -159,6 +159,11 @@ export function GuideBar() {
     }
   };
   const [waiting, setWaiting] = useState(false);
+  // Keine Lücke gefunden, aber der Graph hat sich geändert (Datenbank-Daten nachgeladen, Zug festgelegt)? Dann selbst neu
+  // suchen – sonst zeigt der Zähler „1“, die Tour aber „keine offene Lücke“, bis man „erneut suchen“ tippt.
+  useEffect(() => {
+    if (useApp.getState().guide.active && !useApp.getState().guide.currentKey && graph) guideNext();
+  }, [graph]);
   const waitSince = useRef(0);
   const inert = useInert();
 

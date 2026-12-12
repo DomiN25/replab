@@ -34,7 +34,9 @@ export function buildPool(cards: Card[], logs: ReviewLog[], settings: Settings, 
   let pool = cards.filter((c) => !c.suspended && (!filt || filt(c.posKey)));
   if (focus?.onlyWeak) pool = pool.filter((c) => !isNew(c.srs) && (sch.retrievability(c.srs, now) ?? 1) < 0.7);
   return {
-    due: pool.filter((c) => isDue(c.srs, now) || (focus?.onlyWeak && !isNew(c.srs))),
+    // Heute schon abgefragte Karten zählen erst morgen wieder als fällig: Nach einem Fehler setzt FSRS einen Lernschritt von
+    // Minuten – die Karte wurde in der Sitzung aber schon nachgeübt (sonst steht nach „fertig“ sofort wieder „2 fällig“).
+    due: pool.filter((c) => (isDue(c.srs, now) && (c.srs.last_review === undefined || dayKey(c.srs.last_review) !== today)) || (focus?.onlyWeak && !isNew(c.srs))),
     fresh: pool.filter((c) => isNew(c.srs)),
     reviewsToday: todays.filter((l) => l.mode !== 'new').length,
     newToday,

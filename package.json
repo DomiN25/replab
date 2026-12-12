@@ -16,7 +16,8 @@
     "predev": "node scripts/copy-engine.mjs",
     "prebuild": "node scripts/copy-engine.mjs",
     "audit": "vite-node scripts/agent-audit.ts",
-    "sim": "vite-node scripts/sim-workload.ts"
+    "sim": "vite-node scripts/sim-workload.ts",
+    "longrun": "vite-node scripts/agent-longrun.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^5.3.0",

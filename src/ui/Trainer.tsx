@@ -269,7 +269,7 @@ export function Trainer() {
       <TodayRows />
       {forecast.learned > 0 && (
         <p className="forecast">
-          Gelernt: <b>{forecast.learned}</b> Stellungen · kommen wieder: morgen <b>{forecast.tomorrow}</b> · in 7 Tagen <b>{forecast.week}</b>
+          Insgesamt gelernt: <b>{forecast.learned}</b> Stellungen · kommen wieder: morgen <b>{forecast.tomorrow}</b> · in 7 Tagen <b>{forecast.week}</b>
         </p>
       )}
       <section className="focus">
@@ -684,6 +684,7 @@ function Runner({
       data-card={card.id}
       data-phase={phase}
       data-answer={import.meta.env.DEV ? move.uci : undefined}
+      data-fen={import.meta.env.DEV ? questionFen : undefined}
       data-orientation={rep.color}
     >
       <div className="train-top">
@@ -733,7 +734,7 @@ function Runner({
           <span className="auto-state">{auto ? 'an' : 'aus'}</span>
         </button>
       </div>
-      <div className={`train-feedback ${phase}`} aria-live="polite">
+      <div className={`train-feedback ${phase} ${viewing ? 'viewing' : ''}`} aria-live="polite">
         {phase === 'context' && <p className="hint">Stellung entsteht …</p>}
         {phase === 'ask' && !isShow && (
           <p className="q">
