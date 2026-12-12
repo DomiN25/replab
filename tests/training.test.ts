@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildGraph, type GraphInput } from '../src/core/graph';
 import { playSan, START_FEN } from '../src/core/chess';
 import { newSrs } from '../src/core/srs';
-import { buildPool, dueItems, eligibleNew, groupByLine, lineItems, newItems } from '../src/ui/training';
+import { budgetLeft, buildPool, duePriority, dueItems, eligibleNew, groupByLine, lineItems, newItems } from '../src/ui/training';
 import { DEFAULT_SETTINGS, type Card, type Settings } from '../src/core/types';
 import { SETTINGS, explorer, keyAfter } from './helpers';
 
@@ -112,5 +112,32 @@ describe('Weniger wichtig, Linie üben, Linien zusammen', () => {
   it('Linien zusammen: Tiefensuche, häufige Gegnerzüge zuerst', () => {
     const items = cards.map((c, i) => ({ cardId: c.id, posKey: c.posKey, priority: i }));
     expect(groupByLine([...items].reverse(), g).map((i) => sansOf(i.posKey))).toEqual(['Start', 'e5', 'c5', 'a6']);
+  });
+});
+
+describe('Tagespensum', () => {
+  const pool = buildPool(cards, [], DEFAULT_SETTINGS, Date.now(), g);
+  const many = { ...pool, due: cards, fresh: cards };
+
+  it('fällige bis zum Pensum, heutige Abfragen zählen mit; 0 = unbegrenzt', () => {
+    expect(dueItems(many, settings({ dailyBudget: 2 }), Date.now(), g)).toHaveLength(2);
+    expect(dueItems({ ...many, reviewsToday: 1 }, settings({ dailyBudget: 2 }), Date.now(), g)).toHaveLength(1);
+    expect(dueItems({ ...many, reviewsToday: 5 }, settings({ dailyBudget: 2 }), Date.now(), g, undefined, undefined, 20)).toHaveLength(4); // freiwillig mehr
+    expect(dueItems(many, settings({ dailyBudget: 0 }), Date.now(), g)).toHaveLength(4);
+    expect(budgetLeft({ ...many, reviewsToday: 3, newToday: 1 }, settings({ dailyBudget: 30 }))).toBe(26);
+  });
+
+  it('Lernbremse: neue Karten nur bei Platz nach den fälligen', () => {
+    const s = settings({ dailyBudget: 5, newPerDay: 10, newOrder: 'reach' });
+    expect(newItems(pool, s, g, 0, undefined, undefined, 3)).toHaveLength(2);
+    expect(newItems(pool, s, g, 0, undefined, undefined, 5)).toHaveLength(0);
+    expect(newItems(pool, s, g, 10, undefined, undefined, 5)).toHaveLength(4); // Extra-Runde bleibt möglich
+  });
+
+  it('Priorität: häufige Stellung vor seltener, stark überfällige vor knapp fälliger', () => {
+    const now = Date.now();
+    const card = (due: number, sched: number) => ({ ...cards[0], srs: { ...cards[0].srs, state: 2, due, scheduled_days: sched } });
+    expect(duePriority(card(now, 5), 0.5, now)).toBeGreaterThan(duePriority(card(now, 5), 0.01, now));
+    expect(duePriority(card(now - 10 * 86400_000, 2), 0.1, now)).toBeGreaterThan(duePriority(card(now - 10 * 86400_000, 90), 0.1, now));
   });
 });

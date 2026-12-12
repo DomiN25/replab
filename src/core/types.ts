@@ -203,6 +203,11 @@ export interface Settings {
     newOrder: 'reach' | 'line';
     /** Neue Karten erst ab dieser Erreichbarkeit einführen (0 = alle) – gegen 1000 neue Stellungen nach Importen. */
     newMinReach: number;
+    /**
+     * Tagespensum: höchstens so viele Abfragen pro Tag (fällige + neue, 0 = unbegrenzt). Fällige nach Wichtigkeit zuerst,
+     * neue nur, wenn danach noch Platz ist. Rest bleibt fällig. Begründung: scripts/sim-workload.ts.
+     */
+    dailyBudget: number;
   };
   ui: {
     notation: 'de' | 'en';
@@ -224,7 +229,7 @@ export const DEFAULT_SETTINGS: Settings = {
   id: 'settings',
   explorer: { speeds: ['rapid', 'classical'], ratings: [1800, 2000], minShare: 0.05, minGames: 20 },
   engine: { depth: 18, multipv: 5, nearBestCp: 50, trapLossCp: 100, trapMinShare: 0.1 },
-  srs: { desiredRetention: 0.9, newPerDay: 10, maxReviewsPerDay: 200, contextPlies: 4, easyMs: 4000, hardMs: 15000, newOrder: 'reach', newMinReach: 0 },
+  srs: { desiredRetention: 0.9, newPerDay: 10, maxReviewsPerDay: 200, contextPlies: 4, easyMs: 4000, hardMs: 15000, newOrder: 'reach', newMinReach: 0, dailyBudget: 30 },
   ui: { notation: 'de', showReach: true, showTraps: true, gapMinReach: 0.005 },
   updatedAt: 0,
 };

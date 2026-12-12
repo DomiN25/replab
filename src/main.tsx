@@ -17,6 +17,9 @@ import { initTheme } from './ui/theme';
 
 initTheme(); // vor dem ersten Rendern, sonst blitzt das falsche Schema auf
 
+// KI-/Test-Brücke window.__replab (Zustand, Fehler, Layout-Prüfung) – nur in der Entwicklung, nie im Live-Build
+if (import.meta.env.DEV) void import('./ui/debugBridge').then((m) => m.installDebugBridge());
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

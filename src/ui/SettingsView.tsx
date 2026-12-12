@@ -52,7 +52,11 @@ export function SettingsView() {
       if (msg !== 'Gespeichert') toast(msg, 'info'); // begrenzt, aber gleicher Wert wie vorher
       return; // sonst: nichts geändert → keine Meldung
     }
-    void saveSettings(s).then(() => toast(msg, 'ok'));
+    // Ein schlichtes „Gespeichert“ verdrängt keine andere, gerade sichtbare Meldung (z. B. „4 Partien geladen“)
+    void saveSettings(s).then(() => {
+      if (msg === 'Gespeichert' && useApp.getState().toast) return;
+      toast(msg, 'ok');
+    });
   };
   // Eingabe außerhalb des erlaubten Bereichs: begrenzen und das sagen (statt still zu korrigieren)
   const clamped = useRef<string | undefined>(undefined);
@@ -354,6 +358,18 @@ export function SettingsView() {
               <option value={0.01}>≥ 1 %</option>
               <option value={0.02}>≥ 2 %</option>
             </select>
+          </label>
+          <label className="field">
+            <span>Tagespensum (Abfragen pro Tag, inkl. neue)</span>
+            <select value={settings.srs.dailyBudget} onChange={(e) => upd((s) => (s.srs.dailyBudget = Number(e.target.value)))} data-testid="daily-budget">
+              <option value={15}>15 – ca. 3 Minuten</option>
+              <option value={20}>20 – ca. 4 Minuten</option>
+              <option value={30}>30 – ca. 6 Minuten</option>
+              <option value={45}>45 – ca. 9 Minuten</option>
+              <option value={60}>60 – ca. 12 Minuten</option>
+              <option value={0}>unbegrenzt</option>
+            </select>
+            <small className="hint">Wichtigste fällige Karten zuerst; neue nur, wenn danach noch Platz ist. Der Rest wartet ohne Schaden auf die nächsten Tage.</small>
           </label>
           <label className="field">
             <span>Max. Wiederholungen pro Tag</span>

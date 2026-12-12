@@ -9,7 +9,7 @@ import { repo } from '../data/repo';
 import { answer, createSession, currentStep, isFinished, type Session, type SessionItem } from '../core/session';
 import { isDue, isNew, ratingFor, Scheduler } from '../core/srs';
 import { displaySan, playUci, START_FEN, formatLine, moveNumberPrefix, plyOfFen, posKeyOf } from '../core/chess';
-import { buildPool, dueItems, eligibleNew, groupByLine, lineItems, newItems, pathOf, type Focus } from './training';
+import { budgetLeft, buildPool, dueItems, eligibleNew, groupByLine, lineItems, newItems, pathOf, type Focus } from './training';
 import { pathSans, subtreeIds } from '../core/graph';
 import { prefersReducedMotion } from './hooks';
 import type { Card, ReviewLog, TrainingMode } from '../core/types';
@@ -62,7 +62,11 @@ export function Trainer() {
   // wichtige Linien samt Weg dorthin
   const imp = useMemo(() => trainImportant(lm), [lm]);
   const due = useMemo(() => dueItems(pool, settings, now, graph, imp, lm.minor), [pool, settings, now, graph, imp, lm.minor]);
-  const fresh = useMemo(() => newItems(pool, settings, graph, 0, imp, lm.minor), [pool, settings, graph, imp, lm.minor]);
+  const fresh = useMemo(() => newItems(pool, settings, graph, 0, imp, lm.minor, due.length), [pool, settings, graph, imp, lm.minor, due.length]);
+  // Tagespensum: was heute noch frei ist, und fällige Karten, die warten (kommen an den nächsten Tagen dran)
+  const left = budgetLeft(pool, settings);
+  const waiting = pool.due.length - due.length;
+  const extraDue = useMemo(() => (due.length === 0 && waiting > 0 ? dueItems(pool, settings, now, graph, imp, lm.minor, 20) : []), [due.length, waiting, pool, settings, now, graph, imp, lm.minor]);
   const eligibleCount = useMemo(() => eligibleNew(pool, settings, graph).length, [pool, settings, graph]);
   const deferredCount = pool.fresh.length - eligibleCount; // unter der Mindest-Erreichbarkeit zurückgestellt
   // Über das Tageslimit hinaus: 10 weitere neue Karten (falls noch welche da sind)
@@ -151,6 +155,7 @@ export function Trainer() {
         }}
         more={[
           ...(due.length ? [{ label: `Weiter wiederholen (${due.length})`, run: () => start('due', due) }] : []),
+          ...(!due.length && extraDue.length ? [{ label: `${extraDue.length} weitere wiederholen`, run: () => start('due', extraDue) }] : []),
           ...(fresh.length
             ? [{ label: `Neue lernen (${fresh.length})`, run: () => start('new', fresh) }]
             : extraNew.length
@@ -217,17 +222,31 @@ export function Trainer() {
       )}
       <div className="train-cards">
         {/* Nichts fällig: ruhige Kachel statt einer ausgegrauten Hauptkachel; dann ist „neu lernen“ der Hauptweg */}
-        <button className={`tile ${due.length ? 'primary' : 'calm'}`} disabled={!due.length} onClick={() => start('due', due)}>
-          {due.length ? <b>{due.length}</b> : <b><Icon name="check" /></b>}
-          <span>{due.length ? 'fällig – wiederholen' : 'Nichts fällig'}</span>
-          {pool.reviewsToday > 0 ? <small>heute schon {pool.reviewsToday} wiederholt</small> : !due.length && forecast.tomorrow > 0 ? <small>morgen wieder {forecast.tomorrow}</small> : null}
-        </button>
+        {due.length || !extraDue.length ? (
+          <button className={`tile ${due.length ? 'primary' : 'calm'}`} disabled={!due.length} onClick={() => start('due', due)} data-testid="tile-due">
+            {due.length ? <b>{due.length}</b> : <b><Icon name="check" /></b>}
+            <span>{due.length ? 'heute wiederholen' : 'Nichts fällig'}</span>
+            {waiting > 0 ? (
+              <small>die wichtigsten zuerst · {waiting} weitere warten auf die nächsten Tage</small>
+            ) : pool.reviewsToday > 0 ? (
+              <small>heute schon {pool.reviewsToday} wiederholt</small>
+            ) : !due.length && forecast.tomorrow > 0 ? (
+              <small>morgen wieder {forecast.tomorrow}</small>
+            ) : null}
+          </button>
+        ) : (
+          <button className="tile calm" onClick={() => start('due', extraDue)} data-testid="tile-due">
+            <b><Icon name="check" /></b>
+            <span>Tagespensum geschafft</span>
+            <small>freiwillig: {extraDue.length} weitere wiederholen · {waiting} warten</small>
+          </button>
+        )}
         {fresh.length > 0 || !extraNew.length ? (
           <button className={`tile ${!due.length && fresh.length ? 'primary' : ''}`} disabled={!fresh.length} onClick={() => start('new', fresh)}>
             <b>{fresh.length}</b>
             <span>neu lernen</span>
             <small>
-              {pool.fresh.length} neue insgesamt · max. {settings.srs.newPerDay}/Tag
+              {pool.fresh.length} neue insgesamt · max. {settings.srs.newPerDay}/Tag{Number.isFinite(left) && !fresh.length && pool.fresh.length > 0 ? ' · erst wenn im Tagespensum Platz ist' : ''}
               {deferredCount > 0 && ` · ${deferredCount} selten, zurückgestellt`}
             </small>
           </button>

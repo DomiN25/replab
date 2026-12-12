@@ -23,6 +23,8 @@ TypeScript (strict) · Vite · React 18 · Zustand · Dexie (IndexedDB) · chess
 - `node scripts/build-openings.mjs [ordner]` – Eröffnungsnamen neu bauen (`src/data/openings.json`)
 - `node scripts/make-icons.mjs` – PWA-Icons neu erzeugen
 - `node scripts/mobile-audit.mjs [url]` – Handy-Simulation (Pixel 7, Edge, hell + dunkel): klickt alle Ansichten durch, Screenshots nach `test-results/mobile-audit/` (Dev-Server muss laufen; nur Emulation, kein echtes Gerät)
+- `npm run audit` (`-- --quick`) – Agenten-Audit: klickt Abläufe auf Desktop/Handy × hell/dunkel durch, Bericht `test-results/agent-audit/report.md` (Konsolenfehler, lange Tasks, Layout-Funde, Zustand je Schritt) + Screenshots. Dev-Server muss laufen. Debug-Brücke `window.__replab` (nur Dev): `snapshot()`, `layoutIssues()`, `errors()`, `seedPgn()`
+- `npm run sim [Karten] [Trainingsquote]` – Lastsimulation FSRS: Abfragen pro Tag je Strategie
 - Lichess-Token für die Entwicklung: `.env.local` mit `LICHESS_TOKEN=lip_…` (nie committen; im Build immer leer)
 
 ## Stand & Status

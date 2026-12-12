@@ -61,7 +61,7 @@ export function Home() {
   const cardList = useMemo(() => [...cards.values()], [cards]);
   const pool = useMemo(() => buildPool(cardList, logs, settings, now, graph), [cardList, logs, settings, graph, now]);
   const dueCount = useMemo(() => dueItems(pool, settings, now, graph).length, [pool, settings, now, graph]);
-  const newCount = useMemo(() => newItems(pool, settings, graph).length, [pool, settings, graph]);
+  const newCount = useMemo(() => newItems(pool, settings, graph, 0, undefined, undefined, dueCount).length, [pool, settings, graph, dueCount]);
   const gapMin = settings.ui.gapMinReach;
   const gapInfo = useMemo(() => (graph ? gapCounts(graph, gapMin) : undefined), [graph, gapMin]);
   // Serie und Trefferquote über alle Repertoires – wer heute nur Schwarz trainiert, hat trotzdem trainiert

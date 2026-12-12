@@ -46,19 +46,38 @@ export function pathOf(g: Graph | undefined, posKey: string): string[] | undefin
   return id !== undefined ? pathUcis(g!, id) : undefined;
 }
 
-/** Vorsprung (in „Tagen Überfälligkeit“) für fällige Karten aus wichtigen Linien – sie kommen in der Sitzung zuerst. */
-export const IMPORTANT_PRIORITY = 30;
+/** Vorsprung für fällige Karten aus wichtigen Linien (Rückstand für weniger wichtige) – größer als jede Grundpriorität. */
+export const IMPORTANT_PRIORITY = 100;
+
+/** Noch freie Abfragen im Tagespensum (Infinity = unbegrenzt). Zählt heutige Wiederholungen und neue Karten. */
+export function budgetLeft(pool: Pool, settings: Settings): number {
+  const b = settings.srs.dailyBudget ?? 0;
+  return b > 0 ? Math.max(0, b - pool.reviewsToday - pool.newToday) : Infinity;
+}
 
 /**
- * Fällige Karten: Priorität = Überfälligkeit (Tage) + Erreichwahrscheinlichkeit (+ Vorsprung für wichtige Linien,
- * Rückstand für weniger wichtige – die fallen bei knappem Tageslimit als Erste heraus).
+ * Grundpriorität einer fälligen Karte = Wert × Dringlichkeit.
+ * Wert: wie oft die Stellung aufs Brett kommt (Wurzel der Erreichbarkeit, damit tiefe Linien nicht verschwinden).
+ * Dringlichkeit: Überfälligkeit relativ zum letzten Abstand (eine Woche über einem 2-Tage-Abstand ist dringender als über
+ * einem 3-Monats-Abstand), gedeckelt.
  */
-export function dueItems(pool: Pool, settings: Settings, now: number, g?: Graph, important?: Set<string>, minor?: Set<string>): SessionItem[] {
-  const limit = Math.max(0, settings.srs.maxReviewsPerDay - pool.reviewsToday);
+export function duePriority(c: Card, reach: number, now: number): number {
+  const over = Math.max(0, now - c.srs.due) / 86400_000;
+  const urgency = 1 + Math.min(9, over / Math.max(1, c.srs.scheduled_days));
+  return (0.35 + 0.65 * Math.sqrt(Math.max(0, reach))) * urgency;
+}
+
+/**
+ * Fällige Karten für heute: wichtigste zuerst (wichtige Linien vor allem anderen, weniger wichtige zuletzt), höchstens bis
+ * zum Tagespensum (+ `extra` freiwillige). Der Rest bleibt fällig und kommt an den nächsten Tagen dran.
+ */
+export function dueItems(pool: Pool, settings: Settings, now: number, g?: Graph, important?: Set<string>, minor?: Set<string>, extra = 0): SessionItem[] {
+  const limit = Math.max(0, Math.min(settings.srs.maxReviewsPerDay - pool.reviewsToday, budgetLeft(pool, settings))) + extra;
   const items = pool.due.map((c) => {
     const id = g?.byPosKey.get(c.posKey);
     const reach = id !== undefined ? g!.nodes[id].reach : 0;
-    return { cardId: c.id, posKey: c.posKey, path: pathOf(g, c.posKey), priority: (now - c.srs.due) / 86400_000 + reach + (important?.has(c.posKey) ? IMPORTANT_PRIORITY : 0) - (minor?.has(c.posKey) ? IMPORTANT_PRIORITY : 0) };
+    const tier = important?.has(c.posKey) ? IMPORTANT_PRIORITY : minor?.has(c.posKey) ? -IMPORTANT_PRIORITY : 0;
+    return { cardId: c.id, posKey: c.posKey, path: pathOf(g, c.posKey), priority: tier + duePriority(c, reach, now) };
   });
   items.sort((a, b) => b.priority - a.priority);
   return items.slice(0, limit);
@@ -79,8 +98,9 @@ export function eligibleNew(pool: Pool, settings: Settings, g?: Graph): Card[] {
  * Reihenfolge „reach“: wahrscheinlichste Stellungen zuerst (Eltern vor Kindern, da Erreichbarkeit entlang der Linie
  * nur sinkt) – sinnvoll nach großen Importen. „line“: Linie für Linie (Tiefensuche, häufige Gegnerzüge zuerst).
  */
-export function newItems(pool: Pool, settings: Settings, g?: Graph, extra = 0, important?: Set<string>, minor?: Set<string>): SessionItem[] {
-  const limit = Math.max(0, settings.srs.newPerDay - pool.newToday) + extra;
+export function newItems(pool: Pool, settings: Settings, g?: Graph, extra = 0, important?: Set<string>, minor?: Set<string>, dueTaken = 0): SessionItem[] {
+  // Lernbremse: neue Karten nur, solange nach den fälligen noch Platz im Tagespensum ist
+  const limit = Math.max(0, Math.min(settings.srs.newPerDay - pool.newToday, budgetLeft(pool, settings) - dueTaken)) + extra;
   // wichtige Linien zuerst, weniger wichtige zuletzt (stabil: innerhalb der Gruppen bleibt die gewählte Reihenfolge)
   const imp = (c: Card) => (important?.has(c.posKey) ? 1 : minor?.has(c.posKey) ? -1 : 0);
   const eligible = eligibleNew(pool, settings, g);
