@@ -215,7 +215,7 @@ export function Home({ embedded }: { embedded?: boolean } = {}) {
   }
 
   return (
-    <div className={embedded ? 'home-embedded' : 'page home'}>
+    <div className={embedded ? 'page home-embedded' : 'page home'}>
       <div className="dash">
         {!embedded && (
         <section className="card train">

@@ -1506,3 +1506,5 @@ button.study-progress small { position: relative; color: var(--muted); font-size
 .bsheet.peek .guide .guide-line { font-size: 16px; margin: 4px 0; }
 /* „Heute“: Überblick unter dem Trainingsstart */
 .home-embedded { margin-top: 22px; }
+/* Inline-Feld direkt in einer Klappkarte: Einrückung wie die übrigen Inhalte (vorher margin 0 → ragte links heraus) */
+details.fold > .field.inline { margin: 0 18px 10px; }

@@ -339,10 +339,6 @@ export function Games() {
         <header className="page-head">
           <h1>Partien</h1>
         </header>
-        <p className="hint games-intro">
-          Lade deine Partien von Lichess oder Chess.com – dann siehst du hier, wo du oder deine Gegner von deiner Vorbereitung abweichen und wie du danach
-          standest.
-        </p>
         {/* Laden direkt hier statt Umweg über die Einstellungen (Nutzertest) */}
         <MyGamesCard
           open
