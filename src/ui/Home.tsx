@@ -166,49 +166,47 @@ export function Home({ embedded }: { embedded?: boolean } = {}) {
           <h1>Willkommen bei Rep<span>Lab</span></h1>
           <p>Baue dein Eröffnungsrepertoire Zug für Zug, finde Lücken und lerne es mit verteilter Wiederholung.</p>
           <div className="welcome-steps">
-            {sync.configured && (
-              <div className="wstep">
-                <h2>Schon Daten auf einem anderen Gerät?</h2>
-                <button className="btn primary big" disabled={sync.status === 'syncing'} onClick={() => void connectSync()}>
-                  {sync.status === 'syncing' ? 'Synchronisiere …' : 'Mit Google Drive verbinden'}
-                </button>
-                <p className="hint">Holt Repertoire und Lernstand aus deinem Google Drive.</p>
-              </div>
-            )}
             <div className="wstep">
-              <h2>Erstes Gerät?</h2>
-              {hasSeed ? (
-                <button className="btn primary big" disabled={seeding} onClick={() => void seed()}>{seeding ? 'Lade …' : 'Startrepertoire laden'}</button>
-              ) : (
-                <label className={`btn big file ${sync.configured ? '' : 'primary'}`} aria-disabled={loadingPgn}>
-                  {loadingPgn ? 'Lade …' : 'Repertoire aus PGN-Dateien laden'}
-                  <input type="file" accept=".pgn,application/x-chess-pgn,text/plain" multiple hidden onChange={(e) => void loadPgnFiles(e.target.files)} />
-                </label>
-              )}
-              <p className="hint">
-                {hasSeed
-                  ? 'Deine Repertoire-Karte Weiß und Schwarz; danach die Studie „Spanisch“ mit Konfliktabfrage.'
-                  : 'Mehrere Dateien auf einmal wählen, z. B. repertoire_weiss.pgn, repertoire_schwarz.pgn und studie_spanisch.pgn. Die Farbe kommt aus der Datei; bei Widersprüchen wirst du gefragt.'}
-                {sync.configured && ' Danach unter Einstellungen mit Google Drive verbinden.'}
-              </p>
+              <h2>Neu anfangen</h2>
+              <p className="hint">Leg ein Repertoire für eine Farbe an und spiel deinen ersten Zug am Brett – RepLab zeigt dir dann, auf welche Gegnerzüge du noch eine Antwort brauchst.</p>
+              <div className="row-actions wrap">
+                <button className="btn primary big" onClick={() => void createRep('white')} data-testid="new-white">Repertoire für Weiß</button>
+                <button className="btn primary big" onClick={() => void createRep('black')} data-testid="new-black">Repertoire für Schwarz</button>
+              </div>
+              <button
+                className="link-btn"
+                onClick={() => {
+                  useApp.setState({ studyId: undefined, studyAdd: true });
+                  setView('studies');
+                }}
+              >
+                oder mit einer Studie beginnen (Lichess-Link oder PGN)
+              </button>
             </div>
-          </div>
-          <div className="row-actions center">
-            <label className="btn file ghost">
-              Sicherung einspielen (JSON)
-              <input type="file" accept="application/json,.json" hidden onChange={(e) => void importBackupFile(e.target.files?.[0])} />
-            </label>
-            <button className="btn ghost" onClick={() => void createRep('white')}>Weiß-Repertoire anlegen</button>
-            <button className="btn ghost" onClick={() => void createRep('black')}>Schwarz-Repertoire anlegen</button>
-            <button
-              className="btn ghost"
-              onClick={() => {
-                useApp.setState({ studyId: undefined, studyAdd: true });
-                setView('studies');
-              }}
-            >
-              Studie importieren (Lichess-Link oder PGN)
-            </button>
+            <div className="wstep">
+              <h2>Schon Daten?</h2>
+              {sync.configured && (
+                <>
+                  <button className="btn big" disabled={sync.status === 'syncing'} onClick={() => void connectSync()}>
+                    {sync.status === 'syncing' ? 'Synchronisiere …' : 'Mit Google Drive verbinden'}
+                  </button>
+                  <p className="hint">Holt Repertoire und Lernstand von deinem anderen Gerät.</p>
+                </>
+              )}
+              <label className="btn file" aria-disabled={loadingPgn}>
+                {loadingPgn ? 'Lade …' : 'Repertoire aus PGN-Dateien laden'}
+                <input type="file" accept=".pgn,application/x-chess-pgn,text/plain" multiple hidden onChange={(e) => void loadPgnFiles(e.target.files)} />
+              </label>
+              <label className="btn file ghost">
+                Sicherung einspielen (JSON)
+                <input type="file" accept="application/json,.json" hidden onChange={(e) => void importBackupFile(e.target.files?.[0])} />
+              </label>
+              {hasSeed && (
+                <button className="btn ghost small" disabled={seeding} onClick={() => void seed()}>
+                  {seeding ? 'Lade …' : 'Startrepertoire laden (Entwicklung)'}
+                </button>
+              )}
+            </div>
           </div>
         </section>
         {dialog}

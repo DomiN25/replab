@@ -88,7 +88,7 @@ test('Sync: PC → Drive → Handy, Änderung am Handy → PC', async ({ browser
 
   // Handy (neu, leer): direkt auf der Startseite verbinden → holt alles
   await phone.goto('/');
-  await expect(phone.getByText('Schon Daten auf einem anderen Gerät?')).toBeVisible();
+  await expect(phone.getByText('Schon Daten?')).toBeVisible();
   await phone.getByRole('button', { name: 'Mit Google Drive verbinden' }).click();
   await expect(phone.locator('.rep-select')).toContainText('Sync Weiß');
   await expect(phone.locator('.dash')).toBeVisible();

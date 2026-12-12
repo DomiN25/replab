@@ -10,10 +10,10 @@ test('PGN-Dateien laden: Farbe aus Datei, Konflikt per Dialog', async ({ page })
   // So tun, als wären die Seeds nicht gehostet (wie auf der Live-Seite)
   await page.route('**/seed/*.pgn', (r) => r.fulfill({ status: 404, body: '' }));
   await page.goto('/');
-  await expect(page.getByText('Erstes Gerät?')).toBeVisible();
+  await expect(page.getByText('Neu anfangen')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Startrepertoire laden' })).toHaveCount(0);
 
-  await page.locator('.wstep input[type=file]').setInputFiles([
+  await page.locator('.wstep input[type=file][multiple]').setInputFiles([
     { name: 'studie_spanisch.pgn', mimeType: 'text/plain', buffer: Buffer.from(STUDY) },
     { name: 'repertoire_weiss.pgn', mimeType: 'text/plain', buffer: Buffer.from(WHITE) },
     { name: 'repertoire_schwarz.pgn', mimeType: 'text/plain', buffer: Buffer.from(BLACK) },

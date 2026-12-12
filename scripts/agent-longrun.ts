@@ -305,7 +305,7 @@ async function main() {
     await page.waitForTimeout(1200);
 
     // Training: was bietet die Startseite an?
-    await nav(page, /Training/);
+    await nav(page, /Heute/);
     const dueTile = page.getByTestId('tile-due');
     const dueTxt = (await dueTile.innerText().catch(() => '')).replace(/\s+/g, ' ');
     const freshTxt = (await page.getByRole('button', { name: /neu lernen|Extra-Runde/ }).first().innerText().catch(() => '')).replace(/\s+/g, ' ');
@@ -318,13 +318,13 @@ async function main() {
     if (log.plan.due > 0) {
       await dueTile.click();
       await runSession(page, log, 'wiederholen');
-      await nav(page, /Training/);
+      await nav(page, /Heute/);
     }
     const freshBtn = page.getByRole('button', { name: /neu lernen/ }).first();
     if (await freshBtn.isEnabled().catch(() => false)) {
       await freshBtn.click();
       await runSession(page, log, 'neu');
-      await nav(page, /Training/);
+      await nav(page, /Heute/);
     }
     // Nach dem Training: sollte nichts mehr fällig im Pensum sein
     const after = await snap(page);
@@ -338,7 +338,7 @@ async function main() {
         const before = log.answered;
         await runSession(page, log, 'linie', 40);
         log.line = `${log.answered - before} Züge`;
-        await nav(page, /Training/);
+        await nav(page, /Heute/);
       }
     }
     // jeden 5. Trainingstag: über die Lückentour 2 Züge ergänzen (erster Kandidat)
@@ -362,7 +362,7 @@ async function main() {
     }
 
     // Tagesabschluss: Zustand, Fehler, Layout auf der Trainingsseite
-    await nav(page, /Training/);
+    await nav(page, /Heute/);
     log.state = await snap(page);
     const errs = (await page.evaluate(`${B}.errors()`)) as { kind: string; text: string }[];
     log.errors = errs.map((e) => `[${e.kind}] ${e.text.slice(0, 200)}`);

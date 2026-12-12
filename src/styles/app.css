@@ -226,7 +226,7 @@ legend { color: var(--muted); font-size: 13px; padding: 0 6px; }
 .nav-count { font: 700 11.5px/18px var(--display); min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px; background: var(--line-soft); color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
 .nav-count.gap { background: color-mix(in srgb, var(--gap) 14%, transparent); color: var(--gap); border-color: transparent; }
 .nav-bottom {
-  position: fixed; bottom: 0; left: 0; right: 0; z-index: 30; display: grid; grid-template-columns: repeat(6, 1fr);
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 30; display: grid; grid-template-columns: repeat(4, 1fr);
   background: color-mix(in srgb, var(--panel-solid) 80%, transparent); backdrop-filter: saturate(1.6) blur(20px); -webkit-backdrop-filter: saturate(1.6) blur(20px);
   border-top: 1px solid var(--line-soft); padding: 0 6px env(safe-area-inset-bottom);
 }

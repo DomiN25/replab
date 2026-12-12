@@ -124,19 +124,21 @@ async function run(device: 'desktop' | 'mobile', scheme: 'light' | 'dark') {
   await step('start-leer');
   for (const s of sources) await page.evaluate(([text, color]) => (window as unknown as { __replab: { seedPgn(t: string, c: string): Promise<number> } }).__replab.seedPgn(text, color), [s.text, s.color] as const);
   await page.waitForTimeout(1500);
-  await nav(/Start/);
+  await nav(/Heute/);
   await step('start', true);
   await nav(/Repertoire/);
   await page.waitForTimeout(1500);
   await step('repertoire');
-  await nav(/Lücken/);
+  await nav(/Repertoire/);
+  await page.getByTestId('to-gaps').click();
   await step('luecken', true);
   if (!QUICK) {
     await page.getByRole('button', { name: 'Lückentour starten' }).first().click().catch(() => undefined);
     await page.waitForTimeout(1200);
     await step('lueckentour');
   }
-  await nav(/Training/);
+  await page.getByRole('button', { name: 'Beenden' }).first().click().catch(() => undefined);
+  await nav(/Heute/);
   await step('training-start', true);
   const tile = page.getByRole('button', { name: /neu lernen|heute wiederholen/ }).first();
   if (await tile.isEnabled().catch(() => false)) {

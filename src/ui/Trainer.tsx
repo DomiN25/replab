@@ -270,7 +270,7 @@ export function Trainer() {
         <button className="tile" disabled={!graph} onClick={startLine}>
           <b><Icon name="tree" /></b>
           <span>Linie üben</span>
-          <small>eine lange, kritische Linie am Stück durchspielen (Hauptvarianten und Wichtiges öfter) – nur Fehler zählen</small>
+          <small>eine lange, wichtige Linie am Stück durchspielen</small>
         </button>
       </div>
       {Number.isFinite(left) && settings.srs.dailyBudget > 0 && (
@@ -286,8 +286,13 @@ export function Trainer() {
           Insgesamt gelernt: <b>{forecast.learned}</b> Stellungen · kommen wieder: morgen <b>{forecast.tomorrow}</b> · in 7 Tagen <b>{forecast.week}</b>
         </p>
       )}
-      <section className="focus">
-        <h2>Fokus</h2>
+      {/* eingeklappt: selten gebraucht, soll den Trainingsstart nicht überladen (Nutzertest) – offen, wenn etwas gesetzt ist */}
+      <details className="card fold focus" open={focus.nodeId !== undefined || !!focus.onlyWeak || grouped}>
+        <summary>
+          <h2>Fokus &amp; Reihenfolge</h2>
+          <small>{focus.nodeId !== undefined ? 'ein Ast' : 'ganzes Repertoire'} · {grouped ? 'Linien zusammen' : 'gemischt'}{focus.onlyWeak ? ' · nur schwache' : ''}</small>
+          <Icon name="next" className="fold-ico" />
+        </summary>
         <label className="field">
           <span>Ast</span>
           <select value={focus.nodeId ?? ''} onChange={(e) => setFocus({ ...focus, nodeId: e.target.value === '' ? undefined : Number(e.target.value) })}>
@@ -307,7 +312,7 @@ export function Trainer() {
         <label className="check">
           <input type="checkbox" checked={!!focus.onlyWeak} onChange={(e) => setFocus({ ...focus, onlyWeak: e.target.checked })} /> nur schwache Stellungen (Erinnerung unter 70 %)
         </label>
-      </section>
+      </details>
       <details className="explain">
         <summary>
           <Icon name="info" /> So funktioniert das Training
