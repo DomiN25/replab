@@ -504,14 +504,16 @@ function Runner({
     if (mode === 'line' && correct) return;
     const fresh = await repo.db.cards.get(card.id);
     if (!fresh) return;
-    const srs = (impRun.has(fresh.posKey) ? schedulerImp : lm.minor.has(fresh.posKey) ? schedulerMinor : scheduler).review(fresh.srs, mode === 'line' ? 1 : rating, Date.now());
+    // Allererste Antwort höchstens „gut“: ein schneller Zufallstreffer bei einer neuen Karte soll nicht gleich 10 Tage Pause bringen
+    const rated = isNew(fresh.srs) && rating === 4 ? 3 : rating;
+    const srs = (impRun.has(fresh.posKey) ? schedulerImp : lm.minor.has(fresh.posKey) ? schedulerMinor : scheduler).review(fresh.srs, mode === 'line' ? 1 : rated, Date.now());
     if (correct) setNextDue(srs.due);
     const uid = await repo.saveReview(fresh, srs, {
       cardId: card.id,
       repertoireId: rep.id,
       posKey: card.posKey,
       at: Date.now(),
-      rating: mode === 'line' ? 1 : rating,
+      rating: mode === 'line' ? 1 : rated,
       correct,
       msToAnswer: Math.round(ms),
       wrongMoveUci: wrong,
