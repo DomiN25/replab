@@ -351,7 +351,9 @@ async function main() {
       for (let k = 0; k < 2; k++) {
         const fest = page.getByRole('button', { name: 'Festlegen', exact: true }).first();
         if (!(await fest.isVisible({ timeout: 6000 }).catch(() => false))) {
-          if (k === 0) log.findings.push(`Lückentour: kein „Festlegen“ sichtbar → ${await shot(page, `d${d}-tour`)}`);
+          // keine offene Lücke ist korrekt (z. B. vollständiges Repertoire) – nur sonst ein Fund
+          const none = await page.getByText(/Keine offene/).first().isVisible().catch(() => false);
+          if (k === 0 && !none) log.findings.push(`Lückentour: kein „Festlegen“ sichtbar → ${await shot(page, `d${d}-tour`)}`);
           break;
         }
         await fest.click();
