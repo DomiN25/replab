@@ -153,12 +153,14 @@ export function layoutIssues(): LayoutIssue[] {
 }
 
 /** Maschinenlesbarer Zustand (ohne Token und Notiz-Texte). */
-export function snapshot() {
+export async function snapshot() {
   const s = useApp.getState();
   const rep = s.repertoires.find((r) => r.id === s.repId);
   const now = Date.now();
   const cards = [...s.cards.values()];
-  const pool = buildPool(cards, [], s.settings, now, s.graph);
+  // heutige Antworten einrechnen – sonst hält der Schnappschuss das Tagespensum für unverbraucht
+  const logs = await repo.reviewsSince(now - 2 * 86400_000);
+  const pool = buildPool(cards, logs, s.settings, now, s.graph);
   const sess = activeSession(s.repId);
   const trainer = document.querySelector('.trainer');
   return {

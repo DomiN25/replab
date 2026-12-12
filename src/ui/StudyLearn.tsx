@@ -782,6 +782,17 @@ export function LearnPlan({ learn, tree, notation }: { learn: Learn; tree: Study
       <p className="hint learn-legend">
         <i className="lmap-cell done" /> verstanden <i className="lmap-cell lvl0" /> Hauptlinie offen <i className="lmap-cell" /> offen <i className="lmap-cell cur" /> aktuell
       </p>
+      {(() => {
+        // Kapitel ohne Linie im Plan (abgewählt oder Repertoire spielt dort anders) – sonst fehlen sie stumm
+        const inPlan = new Set(stats.chapters.map(([ch]) => ch));
+        const missing = tree.chapters.map((c, i) => ({ c, i })).filter(({ i }) => !inPlan.has(i));
+        return missing.length ? (
+          <p className="hint learn-missing" data-testid="learn-missing">
+            Nicht im Lernplan: {missing.map(({ c, i }) => c?.name ?? `Kapitel ${i + 1}`).join(', ')} – abgewählt, oder dein Repertoire spielt dort einen anderen Zug (im Lesen-Modus
+            beim Studienzug „Wählen“).
+          </p>
+        ) : null;
+      })()}
       <div className="lmap">
         {stats.chapters.map(([ch, g]) => (
           <details key={ch} className="lmap-group" open={ch === curChapter || stats.chapters.length <= 4}>

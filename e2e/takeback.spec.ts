@@ -46,7 +46,7 @@ test('Zug zurücknehmen mit doppelter Bestätigung', async ({ page }) => {
   await takeback.click();
   await expect(dlg).toContainText('1.e4 wird aus dem Repertoire entfernt');
   await expect(page.getByTestId('takeback-more')).toContainText('1 weiterer eigener Zug');
-  await dlg.getByRole('button', { name: 'Weiter' }).click();
+  await dlg.getByRole('button', { name: 'Weiter zum Löschen' }).click();
   await expect(dlg).toContainText('Wirklich löschen?');
   // sofortiger Klick (wie ein Doppelklick) wird ignoriert
   await dlg.getByRole('button', { name: 'Ja, 2 Züge löschen' }).click();

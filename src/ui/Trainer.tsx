@@ -266,6 +266,13 @@ export function Trainer() {
           <small>eine lange, kritische Linie am Stück durchspielen (Hauptvarianten und Wichtiges öfter) – nur Fehler zählen</small>
         </button>
       </div>
+      {Number.isFinite(left) && settings.srs.dailyBudget > 0 && (
+        <p className="hint pensum-line" data-testid="pensum-line">
+          {left > 0
+            ? `Tagespensum ${settings.srs.dailyBudget}: heute noch ${left} – ${due.length} fällig + ${fresh.length} neu${waiting > 0 ? ` (${waiting} fällige warten auf die nächsten Tage)` : ''}`
+            : `Tagespensum ${settings.srs.dailyBudget} für heute geschafft${waiting > 0 ? ` – ${waiting} fällige warten, freiwillig geht mehr` : ''}.`}
+        </p>
+      )}
       <TodayRows />
       {forecast.learned > 0 && (
         <p className="forecast">
@@ -298,13 +305,13 @@ export function Trainer() {
         <summary>
           <Icon name="info" /> So funktioniert das Training
         </summary>
-        <p>
-        Karteikarten-Prinzip (FSRS, wie Anki): Jede Stellung ist eine Karte. Weißt du sie, kommt sie in immer größeren Abständen wieder (Tage, Wochen, Monate),
-        vergisst du sie, kommt sie bald wieder. Die Abstände werden so gewählt, dass du dich mit {Math.round(settings.srs.desiredRetention * 100)} % Wahrscheinlichkeit
-        erinnerst (Behaltensziel in den Einstellungen). Neue Züge werden ohne Vorsagen gleich abgefragt – der richtige Zug erscheint erst nach einer falschen Antwort. Ablauf: Die letzten {settings.srs.contextPlies} Halbzüge werden vorgespielt, dann spielst du deinen Zug.
-        Bewertung automatisch: falsch = nochmal, &gt; {settings.srs.hardMs / 1000} s = schwer, &lt; {settings.srs.easyMs / 1000} s = leicht, sonst gut. Es zählt nur die erste Antwort; die Wiederholung in derselben Sitzung übt nur. Neue Karten:{' '}
-        {settings.srs.newOrder === 'line' ? 'Linie für Linie' : 'wichtigste (häufigste) Stellungen zuerst'}. Funktioniert offline.
-        </p>
+        <ul className="explain-list">
+          <li><b>Jede deiner Stellungen ist eine Karte.</b> Weißt du den Zug, kommt sie in immer größeren Abständen wieder (Tage, Wochen, Monate) – vergisst du ihn, bald wieder.</li>
+          <li><b>Tagespensum:</b> höchstens {settings.srs.dailyBudget || 'beliebig viele'} Abfragen pro Tag, die wichtigsten zuerst. Neues kommt nur dazu, wenn noch Platz ist; der Rest wartet ohne Schaden.</li>
+          <li><b>Ablauf:</b> Die letzten Züge werden vorgespielt, dann ziehst du. Falsch? Der richtige Zug wird gezeigt, du spielst ihn nach und die Karte kommt in der Sitzung noch einmal.</li>
+          <li><b>Bewertung automatisch:</b> schnell und richtig = längere Pause, langsam = kürzere. Es zählt nur die erste Antwort.</li>
+          <li>Funktioniert offline. Feineinstellungen unter Einstellungen → Training.</li>
+        </ul>
       </details>
     </div>
   );
@@ -568,7 +575,7 @@ function Runner({
     pendingAnswer.current = correct;
     buzz(correct ? 12 : [35, 60, 35]);
     if (correct) {
-      stats.current.right++;
+      if (step.attempt === 1) stats.current.right++; // Trefferquote: nur die erste Antwort zählt
       burst();
       setBoardFen(played.fen);
       setLastUci(played.uci);
@@ -577,7 +584,7 @@ function Runner({
       // automatisch weiter – nicht, wenn man gerade blättert
       if (!browsed && autoRef.current) startAuto(session.mode === 'line' ? AUTO_MS_LINE : AUTO_MS);
     } else {
-      stats.current.wrong++;
+      if (step.attempt === 1) stats.current.wrong++;
       setWrongUci(played.uci);
       setBoardFen(questionFen);
       setLastUci(context[context.length - 1].uci);
@@ -638,6 +645,9 @@ function Runner({
   const isShow = step.kind === 'show';
   const questionFen = context[context.length - 1]?.fen ?? move.fen;
   const ply = plyOfFenSafe(questionFen);
+  const relearns = session.steps.filter((st) => st.attempt === 2).length;
+  const nodeId = graph?.byPosKey.get(card.posKey);
+  const openingName = nodeId !== undefined ? graph!.nodes[nodeId].name : undefined;
   const shapes: DrawShape[] = [];
   const correctSq = uciSquares(move.uci);
   if ((isShow && phase !== 'context') || phase === 'wrong') {
@@ -692,7 +702,10 @@ function Runner({
         <div className="progress" aria-label={`Fortschritt ${session.index} von ${session.steps.length}`}>
           <i style={{ width: `${progress * 100}%` }} />
         </div>
-        <span className="count">{session.index + 1}/{session.steps.length}</span>
+        <span className="count" title={relearns ? `${session.steps.length - relearns} Karten + ${relearns} Wiederholung${relearns === 1 ? '' : 'en'} nach Fehlern` : undefined}>
+          {Math.min(session.index + 1, session.steps.length)}/{session.steps.length}
+          {relearns > 0 && <small className="count-sub"> · {relearns}× nochmal</small>}
+        </span>
       </div>
       <div className="train-board">
         <Board
@@ -739,6 +752,10 @@ function Runner({
         {phase === 'ask' && !isShow && (
           <p className="q">
             {step.attempt === 2 ? 'Nochmal: ' : ''}Dein Zug? <span className="hint">{session.mode === 'line' ? 'Linie' : session.mode === 'new' ? 'Neu' : 'Wiederholung'}</span>
+            <span className="q-context" data-testid="train-context">
+              {rep.color === 'white' ? 'Du spielst Weiß' : 'Du spielst Schwarz'}
+              {openingName ? ` · ${openingName}` : ''}
+            </span>
           </p>
         )}
         {isShow && phase !== 'context' && phase !== 'fixed' && (

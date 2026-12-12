@@ -26,6 +26,7 @@ export function Gaps() {
   const [onlyTraps, setOnlyTraps] = useState(false);
   const [onlyMine, setOnlyMine] = useState(false);
   const repColor = useApp((s) => s.repertoires.find((r) => r.id === s.repId)?.color ?? 'white');
+  const hasRep = useApp((s) => s.repertoires.some((r) => r.id === s.repId));
   const stats = useOppStats(repColor);
   /** Wie oft kam diese Lücke (Gegnerzug nach meiner Stellung) in meinen geladenen Partien vor? */
   const seenIn = (id: number) => {
@@ -65,6 +66,17 @@ export function Gaps() {
     return out.sort((a, b) => Number(b.imp) - Number(a.imp) || b.open - a.open || a.sans.length - b.sans.length);
   }, [graph, marks]);
 
+  // Ohne Repertoire gibt es nichts zu berechnen – sonst stünde hier dauerhaft „wird berechnet …“
+  if (!hasRep)
+    return (
+      <div className="empty card empty-cta">
+        <Icon name="gap" />
+        <p>Lücken sind Gegnerzüge, auf die dein Repertoire noch keine Antwort hat. Dafür braucht es zuerst ein Repertoire.</p>
+        <div className="row-actions center">
+          <button className="btn primary" onClick={() => setView('home')}>Repertoire anlegen</button>
+        </div>
+      </div>
+    );
   if (!graph) return <p className="hint pad">Repertoire wird berechnet …</p>;
 
   const total = graph.gaps.length;
@@ -186,7 +198,7 @@ export function Gaps() {
                   <span className="line">{formatLine(c.sans, notation) || 'Grundstellung'}</span>
                   <span className="meta">
                     {c.imp && <span className="lb imp"><Icon name="star" /> Wichtig</span>}
-                    {c.minor && <span className="lb minor"><Icon name="down" /> Weniger wichtig</span>}
+                    {c.minor && <span className="lb minor"><Icon name="lower" /> Weniger wichtig</span>}
                     <span className="reach">{c.open ? `${c.open} offene Lücken darunter` : 'darunter alles beantwortet'}</span>
                   </span>
                 </button>
@@ -356,8 +368,8 @@ function GapMenu({ id }: { id: number }) {
             <button
               onClick={() => {
                 setOpen(false);
-                void toggleOpp(parent.posKey, n.uci!, 'ignore', true).then(() =>
-                  toast('Gegnerzug ignoriert', 'ok', { label: 'Rückgängig', run: () => void toggleOpp(parent.posKey, n.uci!, 'ignore', false) }),
+                void toggleOpp(parent.posKey, n.uci!, 'ignore', true, false).then(() =>
+                  toast('Gegnerzug ignoriert', 'ok', { label: 'Rückgängig', run: () => void toggleOpp(parent.posKey, n.uci!, 'ignore', false, false) }),
                 );
               }}
             >
@@ -367,8 +379,8 @@ function GapMenu({ id }: { id: number }) {
           <button
             onClick={() => {
               setOpen(false);
-              void setEndOfLine(n.posKey, true).then(() =>
-                toast('Ende der Linie gesetzt', 'ok', { label: 'Rückgängig', run: () => void setEndOfLine(n.posKey, false) }),
+              void setEndOfLine(n.posKey, true, false).then(() =>
+                toast('Ende der Linie gesetzt', 'ok', { label: 'Rückgängig', run: () => void setEndOfLine(n.posKey, false, false) }),
               );
             }}
           >

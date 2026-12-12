@@ -28,7 +28,7 @@ export function LineBadges({ posKey, lm, inheritedOnly }: { posKey: string; lm: 
       )}
       {minor && (
         <span className="lb minor" title="Weniger wichtige Linie – wird seltener abgefragt">
-          <Icon name="down" /> Weniger wichtig
+          <Icon name="lower" /> Weniger wichtig
         </span>
       )}
     </span>
@@ -62,7 +62,7 @@ export function MarkIcons({ posKey }: { posKey: string }) {
         onClick={() => void setMinor(posKey, !mark?.minor)}
         data-testid="minor-toggle"
       >
-        <Icon name="down" />
+        <Icon name="lower" />
       </button>
     </span>
   );
@@ -89,7 +89,7 @@ export function MarkToggles({ posKey, compact }: { posKey: string; compact?: boo
         title={mark?.minor ? 'Als weniger wichtig markiert (antippen zum Entfernen)' : 'Weniger wichtige Linie ab hier – wird seltener und zuletzt abgefragt'}
         data-testid="minor-toggle"
       >
-        <Icon name="down" /> Weniger wichtig
+        <Icon name="lower" /> Weniger wichtig
       </button>
     </>
   );

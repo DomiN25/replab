@@ -104,10 +104,10 @@ async function run(device: 'desktop' | 'mobile', scheme: 'light' | 'dark') {
     await page.waitForTimeout(350);
     const file = `${OUT}/${name}-${String(++n).padStart(2, '0')}-${label}.png`;
     await page.screenshot({ path: file, fullPage: full });
-    const data = await page.evaluate(() => {
-      const b = (window as unknown as { __replab: { snapshot(): unknown; layoutIssues(): unknown[]; errors(): unknown[]; clearErrors(): void } }).__replab;
+    const data = await page.evaluate(async () => {
+      const b = (window as unknown as { __replab: { snapshot(): Promise<unknown>; layoutIssues(): unknown[]; errors(): unknown[]; clearErrors(): void } }).__replab;
       const w = window as unknown as { __long: number[] };
-      const out = { state: b.snapshot(), issues: b.layoutIssues(), errors: b.errors(), longTasks: w.__long.splice(0) };
+      const out = { state: await b.snapshot(), issues: b.layoutIssues(), errors: b.errors(), longTasks: w.__long.splice(0) };
       b.clearErrors();
       return out;
     });

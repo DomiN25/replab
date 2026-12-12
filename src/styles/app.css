@@ -1493,3 +1493,14 @@ button.study-progress small { position: relative; color: var(--muted); font-size
 }
 /* Zurückgeblättert: Rückmeldung gehört zur aktuellen Stellung, nicht zur angezeigten → zurücknehmen */
 .train-feedback.viewing > :not(.train-marks) { opacity: 0.4; }
+/* Einstellungen: Feineinstellungen innerhalb einer Karte */
+.fold-inner { margin-top: 14px; border-top: 1px solid var(--line-soft); padding-top: 10px; }
+.fold-inner > summary { cursor: pointer; color: var(--acc); font-weight: 600; font-size: 13px; padding: 6px 0; min-height: 32px; }
+.fold-inner > .grid2 { margin-top: 8px; }
+.explain-list { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; color: var(--ink); }
+/* Training: Kontext unter der Frage (Farbe, Eröffnung), Zähler mit Wiederholungen */
+.q-context { display: block; margin-top: 2px; font: 500 13px var(--body); color: var(--muted); letter-spacing: 0; }
+.count-sub { font-weight: 500; color: var(--muted); }
+/* Handy, Lückentour im Ruhezustand des Sheets: kompakt, damit die Kandidatentabelle mit „Festlegen“ sichtbar bleibt */
+.bsheet.peek .guide .hint, .bsheet.peek .guide .guide-sibs, .bsheet.peek .guide .guide-sub { display: none; }
+.bsheet.peek .guide .guide-line { font-size: 16px; margin: 4px 0; }

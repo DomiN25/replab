@@ -1,5 +1,5 @@
 // Kandidaten-Panel (F2): ich am Zug → Tabelle + Festlegen/Ändern + Notizen; Gegner am Zug → relevante Züge.
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { displaySan, moveNumberPrefix, plyOfFen, playUci, posKeyOf, formatLine } from '../core/chess';
 import { formatEval, myCandidates, oppCandidates, standoutMove, type OppCandidate } from '../core/relevance';
 import type { Graph, GNode } from '../core/graph';
@@ -107,14 +107,31 @@ function plyOfFenSafe(fen: string, fallback: number) {
   }
 }
 
+/**
+ * Reihenfolge einfrieren, solange der Zeiger über der Tabelle ist: Stockfish rechnet weiter und sortiert die Zeilen sonst
+ * unter dem Finger um – dann trifft „Festlegen“ den falschen Zug. Neue Zeilen kommen ans Ende; neue Stellung = neu sortieren.
+ */
+function useStableOrder<T>(items: T[], key: (t: T) => string, frozen: boolean, resetKey: string): T[] {
+  const order = useRef<{ k: string; ids: string[] }>({ k: resetKey, ids: [] });
+  if (order.current.k !== resetKey) order.current = { k: resetKey, ids: [] };
+  if (!frozen || !order.current.ids.length) {
+    order.current.ids = items.map(key);
+    return items;
+  }
+  const idx = new Map(order.current.ids.map((id, i) => [id, i]));
+  return [...items].sort((a, b) => (idx.get(key(a)) ?? 1e9) - (idx.get(key(b)) ?? 1e9));
+}
+
 // ------------------------------------------------------------ Ich am Zug
 
 function MyTurn(p: Props & { ply: number; engineLines: EngineLine[]; transposed?: string[]; notation: 'de' | 'en'; ex: ExplorerState }) {
-  const rows = useMemo(
+  const rowsLive = useMemo(
     () => myCandidates(p.fen, p.ex.data, p.engineLines.length ? { posKey: '', depth: 0, lines: p.engineLines, analysedAt: 0 } : undefined),
     [p.fen, p.ex.data, p.engineLines],
   );
   const posKey = posKeyOf(p.fen);
+  const [pointerIn, setPointerIn] = useState(false);
+  const rows = useStableOrder(rowsLive, (r) => r.uci, pointerIn, posKey);
   const standout = useMemo(() => standoutMove(p.engineLines), [p.engineLines]);
   const isGap = p.node?.status === 'gap';
   const touring = useApp((s) => s.guide.active);
@@ -150,7 +167,7 @@ function MyTurn(p: Props & { ply: number; engineLines: EngineLine[]; transposed?
 
       <ExplorerStatusLine ex={p.ex} engine={p.engine} fen={p.fen} ply={p.ply} notation={p.notation} myTurn={p.myTurn} onPlay={p.onPlay} />
       <div className="table-wrap">
-        <table className="ctable">
+        <table className="ctable" onPointerEnter={() => setPointerIn(true)} onPointerLeave={() => setPointerIn(false)}>
           <thead>
             <tr>
               <th>Zug</th>

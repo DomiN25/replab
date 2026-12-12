@@ -28,7 +28,7 @@ export async function saveAsStudy(pgn: string, name: string, source?: string, co
   const st = await repo.createStudy({ name: name || studyName(pgn) || 'Studie', color: c, pgn, source });
   useApp.setState({ studyId: st.id });
   setView('studies');
-  toast(`Studie „${st.name}“ gespeichert – jetzt ansehen und zuschneiden`, 'ok');
+  toast(`Studie „${st.name}“ gespeichert`, 'ok');
 }
 
 export function Studies() {
@@ -752,9 +752,9 @@ function StudyEditor({ id }: { id: string }) {
       {excluded && (
         <div className="outside" role="status">
           <span>
-            {excluded.reason === 'cut' ? 'Dieser Ast ist entfernt' : 'Hier ist ein anderer eigener Zug gewählt'} – diese Stellung wird nicht übernommen.
+            {excluded.reason === 'cut' ? 'Dieser Ast ist entfernt' : 'Auf dem Weg hierher spielst du (bzw. dein Repertoire) einen anderen Zug'} – diese Stellung wird nicht übernommen.
           </span>
-          <button className="btn small" onClick={() => setPath(path.slice(0, excluded.index))}>Zur Stelle</button>
+          <button className="btn small" onClick={() => setPath(path.slice(0, excluded.index))}>Zur Abzweigung</button>
         </div>
       )}
       {!mobile && commentBlock}
@@ -780,11 +780,8 @@ function StudyEditor({ id }: { id: string }) {
                 <button className="smove-go" onClick={() => go(m.uci)}>
                   <b className={view.mine ? 'me' : 'warn'}>{sanLabel(node.fen, m.san)}</b>
                   <span className="smove-tags">
-                    {m.status === 'chosen' && <span className="tag ok">wird übernommen</span>}
-                    {m.status === 'alt' && <span className="tag">nicht gewählt</span>}
-                    {m.status === 'cut' && <span className="tag gap">entfernt</span>}
+                    <MoveTag status={m.status} cur={curCover} c={stepState(curCover, node.key, m.uci, st.color, existing, m.child)} on={existing.size > 0} notation={notation} />
                     {impSet.has(cutKey(node.key, m.uci)) && m.status !== 'cut' && <span className="lb imp"><Icon name="star" /> wichtig</span>}
-                    <CoverTag cur={curCover} c={stepState(curCover, node.key, m.uci, st.color, existing, m.child)} on={existing.size > 0} notation={notation} />
                     <small>
                       {m.chapters.length > 1 ? `${m.chapters.length} Kapitel` : tree.chapters[m.chapters[0]]?.name}
                       {size > 1 && ` · ${size} Stellungen`}
@@ -1005,6 +1002,8 @@ function StudyEditor({ id }: { id: string }) {
                 ]
           }
           planFor={planFor}
+          existing={existing}
+          notation={notation}
           repertoires={repertoires.filter((r) => r.color === st.color)}
           color={st.color}
           targetId={targetId}
@@ -1028,6 +1027,9 @@ function AddDialog(p: {
   onScope: (k: AddScope) => void;
   options: { k: AddScope; label: string; sub: string }[];
   planFor: (k: AddScope) => ImportPlan | undefined;
+  /** Züge des Ziel-Repertoires (für „dein Zug → Studienzug“) */
+  existing: Map<string, ExistingEntry>;
+  notation: 'de' | 'en';
   repertoires: { id: string; name: string }[];
   color: 'white' | 'black';
   targetId?: string;
@@ -1091,7 +1093,28 @@ function AddDialog(p: {
         </select>
       </label>
       {chosen && chosen.stats.replaced > 0 && (
-        <p className="hint warn">{chosen.stats.replaced === 1 ? '1 vorhandener Zug wird ersetzt – sein Lernstand verfällt.' : `${chosen.stats.replaced} vorhandene Züge werden ersetzt – deren Lernstand verfällt.`}</p>
+        <div className="hint warn replace-list" data-testid="replace-list">
+          <p>
+            {chosen.stats.replaced === 1 ? '1 Zug deines Repertoires wird ersetzt' : `${chosen.stats.replaced} Züge deines Repertoires werden ersetzt`} – der Lernstand dazu verfällt, der alte Ast
+            bleibt als „verwaister Eintrag“ unter Lücken (löschen oder behalten):
+          </p>
+          <ul>
+            {chosen.entries
+              .filter((e) => e.status === 'replace')
+              .slice(0, 6)
+              .map((e) => {
+                const ply = plyOfFen(e.fen);
+                const old = p.existing.get(e.posKey);
+                return (
+                  <li key={e.posKey}>
+                    {moveNumberPrefix(ply)}
+                    <s>{old ? displaySan(old.san, p.notation) : '?'}</s> → <b>{displaySan(e.san, p.notation)}</b>
+                  </li>
+                );
+              })}
+            {chosen.stats.replaced > 6 && <li>… und {chosen.stats.replaced - 6} weitere</li>}
+          </ul>
+        </div>
       )}
       {chosen && chosen.stats.newEntries > 100 && (
         <p className="hint">Viele neue Karten: Im Training kommen zuerst die häufigsten Stellungen (Einstellungen → Training: „Neue Karten erst ab Erreichbarkeit“).</p>
@@ -1129,6 +1152,25 @@ function restrictPlan(plan: ImportPlan, keys: Set<string>): ImportPlan {
 }
 
 /** Zug-Plakette: im Repertoire / neu (würde ergänzt) / außerhalb (das Repertoire spielt hier etwas anderes). */
+/**
+ * Genau eine Plakette je Zug (vorher zwei: „nicht gewählt“ + „außerhalb“, „wird übernommen“ + „im Repertoire“).
+ * Reihenfolge: entfernt → schon im Repertoire → wird übernommen → anderer Repertoirezug → nicht gewählt → Abgleich (Gegnerzüge).
+ */
+function MoveTag({ status, cur, c, on, notation }: { status: string; cur: RepState; c: StepCover; on: boolean; notation: 'de' | 'en' }) {
+  if (status === 'cut') return <span className="tag gap">entfernt</span>;
+  if (on && c.state === 'in') return <span className="tag rep">im Repertoire</span>;
+  if (status === 'chosen') return <span className="tag ok">wird übernommen</span>;
+  if (status === 'alt')
+    return on && c.state === 'out' && c.repSan ? (
+      <span className="tag out" title="Dieser Studienzug wird nicht übernommen – „Wählen“ ersetzt deinen Zug">
+        dein Repertoire: {displaySan(c.repSan, notation)}
+      </span>
+    ) : (
+      <span className="tag">nicht gewählt</span>
+    );
+  return <CoverTag cur={cur} c={c} on={on} notation={notation} />;
+}
+
 function CoverTag({ cur, c, on, notation }: { cur: RepState; c: StepCover; on: boolean; notation: 'de' | 'en' }) {
   if (!on) return null;
   if (c.state === 'in') return <span className="tag rep">im Repertoire</span>;

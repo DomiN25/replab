@@ -330,16 +330,24 @@ export function SettingsView() {
       <details className="card fold">
         <summary>
           <h2>Training</h2>
-          <small>Neue Karten pro Tag, Reihenfolge, Behaltensziel</small>
+          <small>Tagespensum, neue Karten, Reihenfolge</small>
           <Icon name="next" className="fold-ico" />
         </summary>
         <div className="grid2">
           <label className="field">
-            <span>Behaltensziel (0,80–0,97)</span>
-            <input type="number" step={0.01} min={0.8} max={0.97} defaultValue={settings.srs.desiredRetention} onBlur={(e) => upd((s) => (s.srs.desiredRetention = Math.min(0.97, Math.max(0.8, Number(e.target.value) || 0.9))))} />
+            <span>Tagespensum (Abfragen pro Tag, inkl. neue)</span>
+            <select value={settings.srs.dailyBudget} onChange={(e) => upd((s) => (s.srs.dailyBudget = Number(e.target.value)))} data-testid="daily-budget">
+              <option value={15}>15 – ca. 3 Minuten</option>
+              <option value={20}>20 – ca. 4 Minuten</option>
+              <option value={30}>30 – ca. 6 Minuten</option>
+              <option value={45}>45 – ca. 9 Minuten</option>
+              <option value={60}>60 – ca. 12 Minuten</option>
+              <option value={0}>unbegrenzt</option>
+            </select>
+            <small className="hint">Wichtigste fällige Karten zuerst; neue nur, wenn danach noch Platz ist. Der Rest wartet ohne Schaden auf die nächsten Tage.</small>
           </label>
           <label className="field">
-            <span>Neue Karten pro Tag</span>
+            <span>Höchstens neue Karten pro Tag</span>
             <input type="number" min={0} max={500} defaultValue={settings.srs.newPerDay} onBlur={(e) => upd((s) => (s.srs.newPerDay = num(e.target.value, 0, 500)))} />
           </label>
           <label className="field">
@@ -359,35 +367,28 @@ export function SettingsView() {
               <option value={0.02}>≥ 2 %</option>
             </select>
           </label>
-          <label className="field">
-            <span>Tagespensum (Abfragen pro Tag, inkl. neue)</span>
-            <select value={settings.srs.dailyBudget} onChange={(e) => upd((s) => (s.srs.dailyBudget = Number(e.target.value)))} data-testid="daily-budget">
-              <option value={15}>15 – ca. 3 Minuten</option>
-              <option value={20}>20 – ca. 4 Minuten</option>
-              <option value={30}>30 – ca. 6 Minuten</option>
-              <option value={45}>45 – ca. 9 Minuten</option>
-              <option value={60}>60 – ca. 12 Minuten</option>
-              <option value={0}>unbegrenzt</option>
-            </select>
-            <small className="hint">Wichtigste fällige Karten zuerst; neue nur, wenn danach noch Platz ist. Der Rest wartet ohne Schaden auf die nächsten Tage.</small>
-          </label>
-          <label className="field">
-            <span>Max. Wiederholungen pro Tag</span>
-            <input type="number" min={10} max={2000} defaultValue={settings.srs.maxReviewsPerDay} onBlur={(e) => upd((s) => (s.srs.maxReviewsPerDay = num(e.target.value, 10, 2000)))} />
-          </label>
-          <label className="field">
-            <span>Kontext-Halbzüge</span>
-            <input type="number" min={0} max={12} defaultValue={settings.srs.contextPlies} onBlur={(e) => upd((s) => (s.srs.contextPlies = num(e.target.value, 0, 12)))} />
-          </label>
-          <label className="field">
-            <span>„Easy“ unter … Sekunden</span>
-            <input type="number" min={1} max={30} defaultValue={settings.srs.easyMs / 1000} onBlur={(e) => upd((s) => (s.srs.easyMs = num(e.target.value, 1, 30) * 1000))} />
-          </label>
-          <label className="field">
-            <span>„Hard“ über … Sekunden</span>
-            <input type="number" min={5} max={120} defaultValue={settings.srs.hardMs / 1000} onBlur={(e) => upd((s) => (s.srs.hardMs = num(e.target.value, 5, 120) * 1000))} />
-          </label>
         </div>
+        <details className="fold-inner">
+          <summary>Feineinstellungen</summary>
+          <div className="grid2">
+            <label className="field">
+              <span>Behaltensziel (0,80–0,97 – höher = öfter abgefragt)</span>
+              <input type="number" step={0.01} min={0.8} max={0.97} defaultValue={settings.srs.desiredRetention} onBlur={(e) => upd((s) => (s.srs.desiredRetention = Math.min(0.97, Math.max(0.8, Number(e.target.value) || 0.9))))} />
+            </label>
+            <label className="field">
+              <span>Züge vor der Frage vorspielen (Einstimmung)</span>
+              <input type="number" min={0} max={12} defaultValue={settings.srs.contextPlies} onBlur={(e) => upd((s) => (s.srs.contextPlies = num(e.target.value, 0, 12)))} />
+            </label>
+            <label className="field">
+              <span>Als „leicht“ werten, wenn schneller als … Sekunden</span>
+              <input type="number" min={1} max={30} defaultValue={settings.srs.easyMs / 1000} onBlur={(e) => upd((s) => (s.srs.easyMs = num(e.target.value, 1, 30) * 1000))} />
+            </label>
+            <label className="field">
+              <span>Als „schwer“ werten, wenn langsamer als … Sekunden</span>
+              <input type="number" min={5} max={120} defaultValue={settings.srs.hardMs / 1000} onBlur={(e) => upd((s) => (s.srs.hardMs = num(e.target.value, 5, 120) * 1000))} />
+            </label>
+          </div>
+        </details>
       </details>
 
       <details className="card fold" open>

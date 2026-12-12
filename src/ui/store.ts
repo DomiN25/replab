@@ -128,8 +128,10 @@ export function explorerParams(source: 'lichess' | 'masters' = 'lichess'): Explo
 // ------------------------------------------------------------ Hilfen
 
 let toastSeq = 0;
+let toastAt = 0;
 export function toast(text: string, kind: Toast['kind'] = 'info', action?: Toast['action']) {
   const id = ++toastSeq;
+  toastAt = Date.now();
   set({ toast: { id, text, kind, action } });
   setTimeout(
     () => {
@@ -226,6 +228,10 @@ export function setView(v: View) {
     // neue Ansicht beginnt oben (Fenster am Laptop, main in der App-Hülle am Handy)
     window.scrollTo(0, 0); // (die Seiten am Handy setzt App.tsx selbst zurück)
   }
+  // Ältere Kurzmeldung ohne Aktion gehört zur vorigen Seite (z. B. „Gespeichert“) – nicht über die neue legen.
+  // Frische Meldungen bleiben (Muster „melden, dann Seite wechseln“), Fehler und Meldungen mit Rückgängig auch.
+  const t = get().toast;
+  if (get().view !== v && t && !t.action && t.kind !== 'err' && Date.now() - toastAt > 800) set({ toast: undefined });
   set({ view: v });
   rememberView(v);
 }
@@ -414,11 +420,14 @@ export async function saveMoveMeta(moveId: string, patch: Partial<Pick<Repertoir
   await loadRepData();
 }
 
-export async function toggleOpp(posKey: string, uci: string, kind: 'ignore' | 'extra', on: boolean) {
+export async function toggleOpp(posKey: string, uci: string, kind: 'ignore' | 'extra', on: boolean, undoable = true) {
   const id = get().repId;
   if (!id) return;
   await repo.toggleOppMove(id, posKey, uci, kind, on);
   await loadRepData();
+  // Ignorieren blendet Lücken aus – rückgängig machbar, sonst sucht man den Zug später vergeblich
+  if (undoable && kind === 'ignore')
+    toast(on ? 'Gegnerzug ignoriert – keine Lücke mehr' : 'Gegnerzug wieder berücksichtigt', 'ok', { label: 'Rückgängig', run: () => void toggleOpp(posKey, uci, kind, !on, false) });
 }
 
 export async function updateMark(posKey: string, patch: Partial<Omit<PositionMark, 'repertoireId' | 'posKey'>>) {
@@ -428,9 +437,17 @@ export async function updateMark(posKey: string, patch: Partial<Omit<PositionMar
   await loadRepData();
 }
 
-/** Ende-Marker umschalten. */
-export async function setEndOfLine(posKey: string, on: boolean) {
+/** Ende-Marker umschalten. Sagt, wie viele Lücken dadurch verschwinden (bzw. wieder auftauchen), mit Rückgängig. */
+export async function setEndOfLine(posKey: string, on: boolean, undoable = true) {
+  const before = get().graph?.gaps.length ?? 0;
   await updateMark(posKey, { endOfLine: on });
+  if (!undoable) return;
+  const label = { label: 'Rückgängig', run: () => void setEndOfLine(posKey, !on, false) };
+  // Der Graph rechnet im Worker neu – kurz warten, dann die Differenz melden
+  setTimeout(() => {
+    const diff = before - (get().graph?.gaps.length ?? before);
+    toast(on ? `Linie endet hier${diff > 0 ? ` – ${diff} ${diff === 1 ? 'Lücke' : 'Lücken'} darunter ausgeblendet` : ''}` : 'Ende-Marker entfernt', 'ok', label);
+  }, 400);
 }
 
 /** Stellungen unterhalb eines (geänderten) Zugs, die danach nicht mehr erreichbar sind. */

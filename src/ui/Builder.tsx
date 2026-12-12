@@ -410,7 +410,7 @@ export function Builder() {
         title={takebackTarget ? `${displaySan(takebackTarget.entry.san, settings.ui.notation)} zurücknehmen` : 'Zurücknehmen – hier steht kein eigener Repertoirezug'}
         data-testid="takeback"
       >
-        <Icon name="undo" />
+        <Icon name="trash" />
       </button>}
       <button
         className="btn icon explore-toggle"
@@ -675,7 +675,7 @@ export function Builder() {
             title="Zug zurücknehmen?"
             onClose={close}
             actions={[
-              { label: 'Weiter', kind: 'danger', onClick: () => setTakeback({ ...t, stage: 2, armedAt: Date.now() + 600 }) },
+              { label: 'Weiter zum Löschen', kind: 'danger', onClick: () => setTakeback({ ...t, stage: 2, armedAt: Date.now() + 600 }) },
               { label: 'Abbrechen', kind: 'ghost', onClick: close },
             ]}
           >
