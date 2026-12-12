@@ -84,6 +84,14 @@ export function dayKey(ts: number, rolloverHour = 4): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** Ende des Lerntags (nächste 4-Uhr-Grenze, lokale Zeit) – alles bis dahin Fällige gilt schon ab morgens als fällig. */
+export function endOfDay(ts: number, rolloverHour = 4): number {
+  const d = new Date(ts - rolloverHour * 3600_000);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + 1);
+  return d.getTime() + rolloverHour * 3600_000;
+}
+
 export interface ReviewLite {
   at: number;
   correct: boolean;
