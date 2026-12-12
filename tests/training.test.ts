@@ -4,6 +4,7 @@ import { playSan, START_FEN } from '../src/core/chess';
 import { newSrs } from '../src/core/srs';
 import { budgetLeft, buildPool, duePriority, dueItems, eligibleNew, groupByLine, lineItems, newItems } from '../src/ui/training';
 import { DEFAULT_SETTINGS, type Card, type Settings } from '../src/core/types';
+import { endOfDay } from '../src/core/srs';
 import { SETTINGS, explorer, keyAfter } from './helpers';
 
 function entries(lines: string[][]): GraphInput['entries'] {
@@ -149,5 +150,21 @@ describe('Fällig am selben Tag', () => {
     const other = { ...cards[1], srs: { ...cards[1].srs, state: 2, due: now - 60_000, last_review: now - 5 * 86400_000 } };
     const p = buildPool([c, other], [], DEFAULT_SETTINGS, now, g);
     expect(p.due.map((x) => x.id)).toEqual([other.id]);
+  });
+});
+
+describe('Fällig auf Tagesbasis', () => {
+  it('heute später fällige Karte zählt schon morgens, morgen fällige nicht', () => {
+    const now = new Date(2027, 0, 10, 8, 0).getTime(); // 8 Uhr
+    const at = (h: number, dayOffset = 0) => new Date(2027, 0, 10 + dayOffset, h, 0).getTime();
+    const mk = (i: number, due: number) => ({ ...cards[i], srs: { ...cards[i].srs, state: 2, due, last_review: now - 3 * 86400_000 } });
+    const p = buildPool([mk(0, at(21)), mk(1, at(5, 1)), mk(2, at(12, 1))], [], DEFAULT_SETTINGS, now, g);
+    // 21 Uhr heute → fällig; 5 Uhr und 12 Uhr morgen liegen nach der 4-Uhr-Grenze → noch nicht
+    expect(p.due.map((x) => x.id)).toEqual([cards[0].id]);
+  });
+  it('endOfDay: nächste 4-Uhr-Grenze', () => {
+    expect(new Date(endOfDay(new Date(2027, 0, 10, 8, 0).getTime())).getHours()).toBe(4);
+    expect(new Date(endOfDay(new Date(2027, 0, 10, 8, 0).getTime())).getDate()).toBe(11);
+    expect(new Date(endOfDay(new Date(2027, 0, 11, 2, 0).getTime())).getDate()).toBe(11); // 2 Uhr nachts gehört noch zum Vortag
   });
 });

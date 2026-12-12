@@ -3,7 +3,7 @@ import type { Graph } from '../core/graph';
 import { lineOrder, pathUcis, subtreeIds } from '../core/graph';
 import { theoryLevel } from '../core/guide';
 import type { SessionItem } from '../core/session';
-import { dayKey, isDue, isNew, Scheduler } from '../core/srs';
+import { dayKey, endOfDay, isDue, isNew, Scheduler } from '../core/srs';
 import type { Card, RepertoireMove, ReviewLog, Settings } from '../core/types';
 
 export interface Focus {
@@ -36,7 +36,9 @@ export function buildPool(cards: Card[], logs: ReviewLog[], settings: Settings, 
   return {
     // Heute schon abgefragte Karten zählen erst morgen wieder als fällig: Nach einem Fehler setzt FSRS einen Lernschritt von
     // Minuten – die Karte wurde in der Sitzung aber schon nachgeübt (sonst steht nach „fertig“ sofort wieder „2 fällig“).
-    due: pool.filter((c) => (isDue(c.srs, now) && (c.srs.last_review === undefined || dayKey(c.srs.last_review) !== today)) || (focus?.onlyWeak && !isNew(c.srs))),
+    // Fällig = im Lauf des heutigen Lerntags fällig (wie Anki), nicht erst zur Uhrzeit der letzten Abfrage – sonst tröpfeln
+    // nach dem Training abends noch einzelne Karten nach (Langzeit-Simulation)
+    due: pool.filter((c) => (isDue(c.srs, endOfDay(now) - 1) && (c.srs.last_review === undefined || dayKey(c.srs.last_review) !== today)) || (focus?.onlyWeak && !isNew(c.srs))),
     fresh: pool.filter((c) => isNew(c.srs)),
     reviewsToday: todays.filter((l) => l.mode !== 'new').length,
     newToday,
