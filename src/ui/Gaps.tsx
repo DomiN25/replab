@@ -104,6 +104,10 @@ export function Gaps() {
 
   return (
     <div className="page gaps-page">
+      <div className="seg rep-sub" role="group" aria-label="Repertoire">
+        <button aria-pressed={false} onClick={() => setView('build')}>Brett</button>
+        <button aria-pressed>Lücken-Liste</button>
+      </div>
       <header className="page-head">
         <h1>
           Lücken <span className="count gap">{shown}</span>

@@ -171,7 +171,7 @@ export async function init() {
   set({ settings, repertoires, loaded: true, view: startView() });
   if (repId) await selectRepertoire(repId);
   window.addEventListener('hashchange', () => {
-    const v = viewFromHash();
+    const v = canonView(viewFromHash());
     set({ view: v });
     rememberView(v);
   });
@@ -200,15 +200,18 @@ const lsSet = (k: string, v: string) => {
 export const RESUME_MS = 30 * 60_000;
 
 /** Beim Start: Adresse mit Seite gewinnt; sonst die zuletzt geöffnete Seite, wenn die letzte Nutzung nicht länger als 30 min her ist. */
+/** „Start“ und „Training“ sind zusammen die Seite „Heute“ (View train); alte Links auf #/home landen dort. */
+const canonView = (v: View): View => (v === 'home' ? 'train' : v);
+
 function startView(): View {
-  if (location.hash.replace(/^#\/?/, '').length > 0) return viewFromHash();
+  if (location.hash.replace(/^#\/?/, '').length > 0) return canonView(viewFromHash());
   const last = Number(lsGet('replab.lastActive') ?? 0);
   const v = lsGet('replab.view') as View | null;
   if (v && v !== 'settings' && Date.now() - last < RESUME_MS && ['home', 'build', 'gaps', 'train', 'studies'].includes(v)) {
-    location.hash = `/${v}`;
-    return v;
+    location.hash = `/${canonView(v)}`;
+    return canonView(v);
   }
-  return 'home';
+  return 'train';
 }
 
 function rememberView(v: View) {
@@ -220,7 +223,8 @@ function viewFromHash(): View {
   return (['home', 'build', 'gaps', 'train', 'studies', 'settings', 'games'] as View[]).includes(h as View) ? (h as View) : 'home';
 }
 
-export function setView(v: View) {
+export function setView(view: View) {
+  const v = canonView(view);
   afterPendingBack(() => {
     if (viewFromHash() !== v) location.hash = `/${v}`;
   });

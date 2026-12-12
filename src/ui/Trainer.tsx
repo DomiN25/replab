@@ -19,6 +19,7 @@ import { MarkToggles, useLineMarks } from './lineMarks';
 import { importantRetention, minorRetention, trainImportant } from '../core/marks';
 import { useStudySuggestions } from './studySuggest';
 import { TodayRows } from './TodayRows';
+import { Home } from './Home';
 import { buzz } from './theme';
 import { burst } from './burst';
 import { useDeepEval } from './useDeepEval';
@@ -116,7 +117,8 @@ export function Trainer() {
     else if (fresh.length) start('new', fresh);
   }, [logsLoaded, inert, drill]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!rep) return <p className="empty">Kein Repertoire ausgewählt.</p>;
+  // Noch kein Repertoire: Einstieg (Willkommen) statt leerer Trainingsseite
+  if (!rep) return <Home />;
 
   function start(mode: TrainingMode, items: SessionItem[]) {
     if (!items.length) return;
@@ -169,7 +171,7 @@ export function Trainer() {
   return (
     <div className="page trainer-setup">
       <header className="page-head">
-        <h1>Training</h1>
+        <h1>Heute</h1>
       </header>
       {stored && (
         <div className="resume card">
@@ -313,6 +315,7 @@ export function Trainer() {
           <li>Funktioniert offline. Feineinstellungen unter Einstellungen → Training.</li>
         </ul>
       </details>
+      <Home embedded />
     </div>
   );
 }

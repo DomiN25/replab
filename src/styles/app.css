@@ -1504,3 +1504,5 @@ button.study-progress small { position: relative; color: var(--muted); font-size
 /* Handy, Lückentour im Ruhezustand des Sheets: kompakt, damit die Kandidatentabelle mit „Festlegen“ sichtbar bleibt */
 .bsheet.peek .guide .hint, .bsheet.peek .guide .guide-sibs, .bsheet.peek .guide .guide-sub { display: none; }
 .bsheet.peek .guide .guide-line { font-size: 16px; margin: 4px 0; }
+/* „Heute“: Überblick unter dem Trainingsstart */
+.home-embedded { margin-top: 22px; }

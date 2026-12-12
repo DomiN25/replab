@@ -26,6 +26,7 @@ import {
   playMove,
   setLine,
   setMyMove,
+  setView,
   toast,
   useApp,
 } from './store';
@@ -384,6 +385,8 @@ export function Builder() {
     <div className="mode-switch seg" role="group" aria-label="Modus">
       <button aria-pressed={!guideActive} onClick={stopGuide}>Frei</button>
       <button aria-pressed={guideActive} onClick={() => startGuide()}>Lückentour</button>
+      {/* Lückenliste ist seit dem 4-Reiter-Umbau eine Unterseite von „Repertoire“ */}
+      <button aria-pressed={false} onClick={() => setView('gaps')} data-testid="to-gaps">Liste</button>
     </div>
   );
   const board = (

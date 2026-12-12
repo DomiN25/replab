@@ -20,17 +20,18 @@ import { prefetchDeep } from '../services/deepEval';
 import { isDue, isNew } from '../core/srs';
 import { pct } from './format';
 
-// Sechs Hauptseiten (Wisch-Reihenfolge). Einstellungen liegen hinter dem Zahnrad oben rechts.
-const NAV: { v: View; label: string; icon: IconName }[] = [
-  { v: 'home', label: 'Start', icon: 'home' },
-  { v: 'build', label: 'Repertoire', icon: 'tree' },
-  { v: 'gaps', label: 'Lücken', icon: 'gap' },
-  { v: 'train', label: 'Training', icon: 'train' },
+// Vier Hauptseiten (Wisch-Reihenfolge). „Heute“ = Training + Überblick, „Repertoire“ = Bauen + Lücken (Unterseite).
+// Einstellungen liegen hinter dem Zahnrad oben rechts.
+const NAV: { v: View; label: string; icon: IconName; also?: View[] }[] = [
+  { v: 'train', label: 'Heute', icon: 'home', also: ['home'] },
+  { v: 'build', label: 'Repertoire', icon: 'tree', also: ['gaps'] },
   { v: 'studies', label: 'Studien', icon: 'book' },
   { v: 'games', label: 'Partien', icon: 'history' },
 ];
-const TITLE: Record<View, string> = { home: 'Start', build: 'Repertoire', gaps: 'Lücken', train: 'Training', studies: 'Studien', settings: 'Einstellungen', games: 'Partien' };
-const ORDER: View[] = [...NAV.map((n) => n.v), 'settings'];
+const TITLE: Record<View, string> = { home: 'Heute', build: 'Repertoire', gaps: 'Lücken', train: 'Heute', studies: 'Studien', settings: 'Einstellungen', games: 'Partien' };
+// Alle Seiten (für Darstellung/Übergänge); Wischen geht über NAV
+const ORDER: View[] = ['train', 'build', 'gaps', 'studies', 'games', 'settings'];
+const inNav = (n: { v: View; also?: View[] }, v: View) => n.v === v || !!n.also?.includes(v);
 
 const PHONE = '(max-width: 899px)';
 function usePhone() {
@@ -43,7 +44,7 @@ function usePhone() {
   }, []);
   return m;
 }
-const navIdx = (v: View) => NAV.findIndex((n) => n.v === v);
+const navIdx = (v: View) => NAV.findIndex((n) => inNav(n, v));
 
 export function App() {
   const loaded = useApp((s) => s.loaded);
@@ -92,7 +93,7 @@ export function App() {
   useEffect(() => {
     if (!loaded) return;
     // Studien nur dort neu zählen, wo man die Zahl sieht (braucht ggf. den Studienbaum) – nicht bei jeder Trainingsantwort
-    void refreshToday(view === 'home' || (view === 'studies' && !studyId));
+    void refreshToday(view === 'train' || (view === 'studies' && !studyId));
   }, [loaded, cards, view, studyId, repertoires]);
   const graphBusy = useApp((s) => s.graphBusy);
   const ex = useApp((s) => s.explorerStatus);
@@ -217,7 +218,7 @@ export function App() {
 
   const exProblem = ex.state === 'backoff' || ex.state === 'auth' || ex.state === 'error';
   const badge = (v: View) =>
-    v === 'gaps' && gaps && gaps.important > 0 ? (
+    v === 'build' && gaps && gaps.important > 0 ? (
       <b className="nav-badge gap">{gaps.important > 99 ? '99+' : gaps.important}</b>
     ) : v === 'train' && dueAll > 0 ? (
       <b className="nav-badge">{dueAll > 99 ? '99+' : dueAll}</b>
@@ -227,8 +228,8 @@ export function App() {
 
   return (
     <div className={`app view-${view}`} ref={appRef}>
-      <header className={`topbar ${scrolled ? 'scrolled' : ''} ${view !== 'home' && (scrolled || view === 'build') ? 'show-title' : ''}`}>
-        <button className="brand" onClick={() => navTo('home')} aria-label="Start">
+      <header className={`topbar ${scrolled ? 'scrolled' : ''} ${view !== 'train' && (scrolled || view === 'build') ? 'show-title' : ''}`}>
+        <button className="brand" onClick={() => navTo('train')} aria-label="Heute">
           <span className="brand-word">
             Rep<span>Lab</span>
           </span>
@@ -238,10 +239,10 @@ export function App() {
         </button>
         <nav className="nav-top" aria-label="Hauptnavigation">
           {NAV.map((n) => (
-            <button key={n.v} aria-current={view === n.v ? 'page' : undefined} onClick={() => navTo(n.v)}>
+            <button key={n.v} aria-current={inNav(n, view) ? 'page' : undefined} onClick={() => navTo(n.v)}>
               <Icon name={n.icon} />
               {n.label}
-              {n.v === 'gaps' && repertoires.length > 0 && (
+              {n.v === 'build' && repertoires.length > 0 && (
                 <b
                   className={`nav-count ${gaps?.important ? 'gap' : ''}`}
                   data-testid="gap-count"
@@ -250,7 +251,7 @@ export function App() {
                   {gaps?.important ?? '…'}
                 </b>
               )}
-              {n.v === 'gaps' && graphBusy && <Icon name="loader" className="spin" />}
+              {n.v === 'build' && graphBusy && <Icon name="loader" className="spin" />}
             </button>
           ))}
         </nav>
@@ -296,7 +297,7 @@ export function App() {
       </div>
       <nav className="nav-bottom" aria-label="Hauptnavigation">
         {NAV.map((n) => (
-          <button key={n.v} aria-current={view === n.v ? 'page' : undefined} onClick={() => navTo(n.v)}>
+          <button key={n.v} aria-current={inNav(n, view) ? 'page' : undefined} onClick={() => navTo(n.v)}>
             <span className="ic">
               <Icon name={n.icon} />
               {badge(n.v)}

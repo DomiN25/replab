@@ -19,7 +19,11 @@ import { loadMyGames, useMyGames } from './games';
 import { RecentGames } from './RecentGames';
 import { moveNumberPrefix, plyOfFen } from '../core/chess';
 
-export function Home() {
+/**
+ * Überblick (Lücken, Partien, Statistik, Wissen, Zuletzt, Sync, Sicherung). Seit dem 4-Reiter-Umbau Teil von „Heute“
+ * (`embedded`: ohne eigene Trainingskarte – die steht darüber). Ohne Repertoire: Einstieg (Willkommen).
+ */
+export function Home({ embedded }: { embedded?: boolean } = {}) {
   const rep = currentRep();
   const repertoires = useApp((s) => s.repertoires);
   const graph = useApp((s) => s.graph);
@@ -146,6 +150,15 @@ export function Home() {
 
   const backupDue = repertoires.length > 0 && now - lastBackupAt() > 7 * 86400_000;
 
+  /** Leeres Repertoire anlegen und gleich zum Bauen – erster Schritt ohne Umweg über die Einstellungen */
+  const createRep = async (color: 'white' | 'black') => {
+    const r = await repo.createRepertoire(color === 'white' ? 'Mein Repertoire Weiß' : 'Mein Repertoire Schwarz', color);
+    await reloadRepertoires();
+    await selectRepertoire(r.id);
+    toast(`Repertoire angelegt – spiel jetzt deinen ersten ${color === 'white' ? 'Zug als Weiß' : 'Antwortzug als Schwarz'} am Brett.`, 'ok');
+    setView('build');
+  };
+
   if (!repertoires.length) {
     return (
       <div className="page home">
@@ -185,7 +198,17 @@ export function Home() {
               Sicherung einspielen (JSON)
               <input type="file" accept="application/json,.json" hidden onChange={(e) => void importBackupFile(e.target.files?.[0])} />
             </label>
-            <button className="btn ghost" onClick={() => setView('settings')}>Leeres Repertoire anlegen</button>
+            <button className="btn ghost" onClick={() => void createRep('white')}>Weiß-Repertoire anlegen</button>
+            <button className="btn ghost" onClick={() => void createRep('black')}>Schwarz-Repertoire anlegen</button>
+            <button
+              className="btn ghost"
+              onClick={() => {
+                useApp.setState({ studyId: undefined, studyAdd: true });
+                setView('studies');
+              }}
+            >
+              Studie importieren (Lichess-Link oder PGN)
+            </button>
           </div>
         </section>
         {dialog}
@@ -194,8 +217,9 @@ export function Home() {
   }
 
   return (
-    <div className="page home">
+    <div className={embedded ? 'home-embedded' : 'page home'}>
       <div className="dash">
+        {!embedded && (
         <section className="card train">
           <h2>Training</h2>
           <div className="big-nums">
@@ -213,6 +237,7 @@ export function Home() {
           </button>
           <TodayRows autoStart />
         </section>
+        )}
 
         <section className="card gaps">
           <h2>Lücken</h2>
