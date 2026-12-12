@@ -88,9 +88,20 @@ export function layoutIssues(): LayoutIssue[] {
   // Kontrollkästchen in einem <label> sind über das ganze Label bedienbar
   const targets = all.filter((el) => el.matches('button, a[href], input, select, textarea, [role=button], [role=switch]') && !el.closest('cg-board') && !(el.matches('input[type=checkbox], input[type=radio]') && el.closest('label')));
   for (const el of targets) {
+    // Links mitten im Fließtext sind ausgenommen (WCAG 2.5.8)
+    if (el.matches('a') && getComputedStyle(el).display === 'inline' && (el.parentElement?.textContent ?? '').trim().length > (el.textContent ?? '').trim().length + 10) continue;
     const r = el.getBoundingClientRect();
+    // Trefferfläche, die per ::after (position: absolute, negative Abstände) vergrößert ist, zählt mit
+    const after = getComputedStyle(el, '::after');
+    let w = r.width;
+    let h = r.height;
+    if (after.content !== 'none' && after.position === 'absolute') {
+      const px = (v: string) => (v.endsWith('px') ? Math.max(0, -parseFloat(v)) : 0);
+      w += px(after.left) + px(after.right);
+      h += px(after.top) + px(after.bottom);
+    }
     const min = coarse ? 32 : 24; // Handy: 32 px als Untergrenze (Empfehlung 44–48 px), Desktop 24 px
-    if (r.width < min || r.height < min) out.push({ kind: 'small-target', el: describe(el), detail: `${Math.round(r.width)}×${Math.round(r.height)}px (< ${min}px)` });
+    if (w < min || h < min) out.push({ kind: 'small-target', el: describe(el), detail: `${Math.round(w)}×${Math.round(h)}px (< ${min}px)` });
   }
   for (const el of all) {
     if (!el.childNodes.length || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
