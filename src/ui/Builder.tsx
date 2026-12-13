@@ -386,7 +386,10 @@ export function Builder() {
       <button aria-pressed={!guideActive} onClick={stopGuide}>Frei</button>
       <button aria-pressed={guideActive} onClick={() => startGuide()}>Lückentour</button>
       {/* Lückenliste ist seit dem 4-Reiter-Umbau eine Unterseite von „Repertoire“ */}
-      <button aria-pressed={false} onClick={() => setView('gaps')} data-testid="to-gaps">Lückenliste</button>
+      <button aria-pressed={false} onClick={() => setView('gaps')} data-testid="to-gaps" aria-label="Lückenliste" title="Lückenliste">
+        <Icon name="gap" />
+        <span className="hide-s">Lückenliste</span>
+      </button>
     </div>
   );
   const board = (

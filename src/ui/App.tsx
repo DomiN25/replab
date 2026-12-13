@@ -31,6 +31,8 @@ const NAV: { v: View; label: string; icon: IconName; also?: View[] }[] = [
 const TITLE: Record<View, string> = { home: 'Heute', build: 'Repertoire', gaps: 'Lücken', train: 'Heute', studies: 'Studien', settings: 'Einstellungen', games: 'Partien' };
 // Alle Seiten (für Darstellung/Übergänge); Wischen geht über NAV
 const ORDER: View[] = ['train', 'build', 'gaps', 'studies', 'games', 'settings'];
+/** Seiten, die am Handy nach dem ersten Besuch erhalten bleiben */
+const KEEP: View[] = ['train', 'build', 'studies', 'games'];
 const inNav = (n: { v: View; also?: View[] }, v: View) => n.v === v || !!n.also?.includes(v);
 
 const PHONE = '(max-width: 899px)';
@@ -90,11 +92,21 @@ export function App() {
     }, 8000);
     return () => clearTimeout(t);
   }, [loaded, moves]);
+  const inSession = useApp((s) => !!s.inSession);
+  const todayRun = useRef<{ cards: unknown; reps: unknown; at: number } | undefined>(undefined);
   useEffect(() => {
-    if (!loaded) return;
-    // Studien nur dort neu zählen, wo man die Zahl sieht (braucht ggf. den Studienbaum) – nicht bei jeder Trainingsantwort
-    void refreshToday(view === 'train' || (view === 'studies' && !studyId));
-  }, [loaded, cards, view, studyId, repertoires]);
+    // „Auch heute fällig“ steht nur auf Heute und in der Studienliste: nur dort zählen, und nicht während einer Sitzung –
+    // sonst lädt jede Trainingsantwort alle Karten aus der Datenbank und zerlegt alle Studien neu (Ruckeln seit dem 4-Reiter-Umbau)
+    if (!loaded || inSession) return;
+    const onPage = view === 'train' || (view === 'studies' && !studyId);
+    if (!onPage) return;
+    // Nur neu zählen, wenn sich Karten/Repertoires geändert haben oder die letzte Zählung älter als 1 min ist (Fälligkeit
+    // ändert sich mit der Zeit) – nicht bei jedem Seitenwechsel alle Karten aus der Datenbank lesen
+    const last = todayRun.current;
+    if (last && last.cards === cards && last.reps === repertoires && Date.now() - last.at < 60_000) return;
+    todayRun.current = { cards, reps: repertoires, at: Date.now() };
+    void refreshToday(true);
+  }, [loaded, cards, view, studyId, repertoires, inSession]);
   const graphBusy = useApp((s) => s.graphBusy);
   const ex = useApp((s) => s.explorerStatus);
   const toast = useApp((s) => s.toast);
@@ -107,13 +119,17 @@ export function App() {
   const idx = navIdx(view);
   // Vorgeladene Nachbarseiten (nur Handy): bleiben gemountet, damit Wischen und Wechseln nichts neu aufbauen müssen
   const [warm, setWarm] = useState<View[]>([]);
+  // Einmal besuchte Hauptseiten bleiben am Handy erhalten („schlafend“, ohne Layout) – Zurückwechseln ohne Neuaufbau.
+  // Vorher wurde jede Nicht-Nachbarseite beim Wechsel neu aufgebaut (Datenbank, Brett, Layout) – das ruckelte.
+  const [kept, setKept] = useState<View[]>([]);
   const [tracked, setTracked] = useState(view);
   if (tracked !== view) {
     // Die verlassene Seite bleibt als Nachbar stehen (statt ab- und gleich wieder aufgebaut zu werden); Nicht-Nachbarn fallen weg
     setTracked(view);
     setWarm((w) => [...new Set([...w, tracked])].filter((v) => idx >= 0 && navIdx(v) >= 0 && Math.abs(navIdx(v) - idx) === 1));
+    if (KEEP.includes(tracked)) setKept((k) => [tracked, ...k.filter((x) => x !== tracked)].slice(0, KEEP.length));
   }
-  const shown = useMemo(() => ORDER.filter((v) => v === view || (phone && warm.includes(v))), [view, phone, warm]);
+  const shown = useMemo(() => ORDER.filter((v) => v === view || (phone && (warm.includes(v) || kept.includes(v)))), [view, phone, warm, kept]);
   const shownRef = useRef<View[]>([]);
   const rep = repertoires.find((r) => r.id === repId);
 
@@ -147,8 +163,9 @@ export function App() {
     if (!pages || !main || from === to) return;
     // Verschiebungen/Sichtbarkeit der Wisch-Geste zurücksetzen (im selben Bild, vor dem Zeichnen); verlassene Seite beginnt wieder oben
     resetPages(pages);
+    // verlassene Seite erst nach dem Wechsel nach oben setzen – sofort erzwänge es ein Layout der ganzen alten Seite im Wechsel-Bild
     const old = pages.querySelector<HTMLElement>(`:scope > [data-view="${left}"]`);
-    if (old) old.scrollTop = 0;
+    if (old) setTimeout(() => (old.scrollTop = 0), 400);
     const wasWarm = shownRef.current.includes(view);
     if (swipeFlag.committed || wasWarm) {
       swipeFlag.committed = false;
@@ -292,7 +309,7 @@ export function App() {
       </header>
       <div className="pages" ref={pagesRef}>
         {shown.map((v) => (
-          <Page key={v} v={v} active={v === view} repId={repId} />
+          <Page key={v} v={v} active={v === view} sleep={v !== view && !warm.includes(v)} repId={repId} />
         ))}
       </div>
       <nav className="nav-bottom" aria-label="Hauptnavigation">
@@ -368,9 +385,15 @@ export function App() {
 }
 
 /** Eine Seite in der Spur. Nachbarseiten sind „inert“: gemountet und gezeichnet, aber ohne Engine, Netz, Tastatur und Fokus. */
-const Page = memo(function Page({ v, active, repId }: { v: View; active: boolean; repId?: string }) {
+const Page = memo(function Page({ v, active, sleep, repId }: { v: View; active: boolean; sleep?: boolean; repId?: string }) {
   return (
-    <main className={`slot${active ? ' active' : ''}`} data-view={v} aria-hidden={active ? undefined : true} {...(active ? {} : ({ inert: '' } as object))}>
+    <main
+      className={`slot${active ? ' active' : ''}`}
+      data-view={v}
+      data-sleep={sleep ? '' : undefined}
+      aria-hidden={active ? undefined : true}
+      {...(active ? {} : ({ inert: '' } as object))}
+    >
       <InertContext.Provider value={!active}>{pageFor(v, repId)}</InertContext.Provider>
     </main>
   );

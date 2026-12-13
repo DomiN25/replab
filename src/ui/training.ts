@@ -26,6 +26,7 @@ export function inFocus(g: Graph | undefined, focus: Focus | undefined): ((posKe
 
 export function buildPool(cards: Card[], logs: ReviewLog[], settings: Settings, now: number, g?: Graph, focus?: Focus): Pool {
   const today = dayKey(now);
+  const dueBy = endOfDay(now) - 1;
   // Studien-Abfragen zählen nicht gegen die Tageslimits des Repertoire-Trainings
   const todays = logs.filter((l) => dayKey(l.at) === today && l.mode !== 'study');
   const newToday = new Set(todays.filter((l) => l.mode === 'new').map((l) => l.cardId)).size;
@@ -38,7 +39,7 @@ export function buildPool(cards: Card[], logs: ReviewLog[], settings: Settings, 
     // Minuten – die Karte wurde in der Sitzung aber schon nachgeübt (sonst steht nach „fertig“ sofort wieder „2 fällig“).
     // Fällig = im Lauf des heutigen Lerntags fällig (wie Anki), nicht erst zur Uhrzeit der letzten Abfrage – sonst tröpfeln
     // nach dem Training abends noch einzelne Karten nach (Langzeit-Simulation)
-    due: pool.filter((c) => (isDue(c.srs, endOfDay(now) - 1) && (c.srs.last_review === undefined || dayKey(c.srs.last_review) !== today)) || (focus?.onlyWeak && !isNew(c.srs))),
+    due: pool.filter((c) => (isDue(c.srs, dueBy) && (c.srs.last_review === undefined || dayKey(c.srs.last_review) !== today)) || (focus?.onlyWeak && !isNew(c.srs))),
     fresh: pool.filter((c) => isNew(c.srs)),
     reviewsToday: todays.filter((l) => l.mode !== 'new').length,
     newToday,

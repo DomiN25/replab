@@ -266,6 +266,8 @@ main[data-enter] > * > .col-board { animation: pageIn 0.3s var(--ease-out); }
   .pages > main:has(.study-m) { padding-bottom: 8px; }
   /* vorgeladene Nachbarn: gezeichnet wird nichts, Layout bleibt (Sheet/Brett messen weiter); Einblend-Animationen ruhen */
   .pages > main:not(.active) { visibility: hidden; pointer-events: none; }
+  /* schlafende (behaltene, nicht benachbarte) Seiten: kein Layout, Zustand bleibt – Zurückwechseln ohne Neuaufbau */
+  .pages > main[data-sleep] { content-visibility: hidden; }
   .pages > main:not(.active) * { animation-duration: 0s !important; animation-delay: 0s !important; }
   .nav-bottom { position: relative; flex: none; }
 }
@@ -1508,3 +1510,7 @@ button.study-progress small { position: relative; color: var(--muted); font-size
 .home-embedded { margin-top: 22px; }
 /* Inline-Feld direkt in einer Klappkarte: Einrückung wie die übrigen Inhalte (vorher margin 0 → ragte links heraus) */
 details.fold > .field.inline { margin: 0 18px 10px; }
+/* Überblick auf „Heute“ liegt unterhalb des sichtbaren Bereichs: Layout erst beim Hinscrollen berechnen (Seitenwechsel ruckelten) */
+.home-embedded .dash > section { content-visibility: auto; contain-intrinsic-size: auto 280px; }
+/* Handy: Lückenliste als Symbol im Modus-Schalter, knapp gehalten (sonst ragte der Schalter rechts heraus) */
+.builder-m .mode-switch [data-testid="to-gaps"] { padding: 6px 9px; }

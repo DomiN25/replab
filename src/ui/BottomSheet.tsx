@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useBackClose } from './backClose';
 import { Icon } from './Icon';
+import { useInert } from './inert';
 
 export type SheetSnap = 'min' | 'peek' | 'full';
 
@@ -31,7 +32,13 @@ export function BottomSheet({ anchorRef, snap, onSnap, header, children, hiddenA
   useBackClose(snap === 'full', () => onSnap(tops.peekUseful ? 'peek' : 'min'));
   const drag = useRef<{ x0: number; y0: number; top0: number; t0: number; moved: boolean; id: number } | undefined>(undefined);
 
+  // Unsichtbare Seiten (vorgeladen/schlafend) messen nicht mit: sonst erzwingt jedes Scrollen und jeder Seitenwechsel irgendwo
+  // in der App ein Layout dieser Seite (Ruckeln). Beim Sichtbarwerden wird einmal nachgemessen.
+  const inert = useInert();
+  const inertRef = useRef(inert);
+  inertRef.current = inert;
   const measure = useCallback(() => {
+    if (inertRef.current) return;
     const vh = window.innerHeight;
     const nav = document.querySelector<HTMLElement>('.nav-bottom');
     const navH = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().height : 0;
@@ -46,6 +53,9 @@ export function BottomSheet({ anchorRef, snap, onSnap, header, children, hiddenA
     setTops({ min, peek: Math.max(peek, topbar + 40), full: topbar + 8, bottom, peekUseful });
   }, [anchorRef]);
 
+  useLayoutEffect(() => {
+    if (!inert) measure();
+  }, [inert, measure]);
   useLayoutEffect(() => {
     measure();
     const ro = new ResizeObserver(measure);

@@ -316,6 +316,8 @@ async function computeGraph() {
 // Fehlende Explorer-Daten für Gegnerstellungen im Repertoire nachladen (niedrige Priorität)
 const scanTried = new Set<string>();
 let scanRefresh: ReturnType<typeof setTimeout> | undefined;
+let lastScanGraph = 0;
+const SCAN_GRAPH_EVERY = 5000;
 
 function scanPending() {
   const g = get().graph;
@@ -333,8 +335,13 @@ function scanPending() {
     explorer
       .get(n.fen, explorerParams(), { priority: 0 })
       .then(() => {
+        // Graph höchstens alle 5 s neu berechnen: jede Neuberechnung zeichnet die halbe App neu (Ruckeln beim Seitenwechsel)
         if (scanRefresh) clearTimeout(scanRefresh);
-        scanRefresh = setTimeout(() => requestGraph(0), 600);
+        const wait = Math.max(600, SCAN_GRAPH_EVERY - (Date.now() - lastScanGraph));
+        scanRefresh = setTimeout(() => {
+          lastScanGraph = Date.now();
+          requestGraph(0);
+        }, wait);
       })
       .catch((e) => {
         if (e instanceof ExplorerAuthError) toast(e.message, 'err');

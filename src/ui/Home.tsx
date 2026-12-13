@@ -24,6 +24,7 @@ import { moveNumberPrefix, plyOfFen } from '../core/chess';
  * (`embedded`: ohne eigene Trainingskarte – die steht darüber). Ohne Repertoire: Einstieg (Willkommen).
  */
 export function Home({ embedded }: { embedded?: boolean } = {}) {
+  const inSession = useApp((s) => !!s.inSession);
   const rep = currentRep();
   const repertoires = useApp((s) => s.repertoires);
   const graph = useApp((s) => s.graph);
@@ -58,8 +59,10 @@ export function Home({ embedded }: { embedded?: boolean } = {}) {
   };
 
   useEffect(() => {
+    // während einer Trainingssitzung ist der Überblick ausgeblendet – nicht nach jeder Antwort 400 Tage Verlauf laden
+    if (inSession) return;
     void repo.reviewsSince(Date.now() - 400 * 86400_000).then(setLogs);
-  }, [cards]);
+  }, [cards, inSession]);
 
   const now = Date.now();
   const cardList = useMemo(() => [...cards.values()], [cards]);

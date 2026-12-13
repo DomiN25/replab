@@ -18,7 +18,8 @@ import { initTheme } from './ui/theme';
 initTheme(); // vor dem ersten Rendern, sonst blitzt das falsche Schema auf
 
 // KI-/Test-Brücke window.__replab (Zustand, Fehler, Layout-Prüfung) – nur in der Entwicklung, nie im Live-Build
-if (import.meta.env.DEV) void import('./ui/debugBridge').then((m) => m.installDebugBridge());
+// Messungen am Produktions-Build: VITE_AGENT=1 npm run build -- --outDir dist-agent (nie für den Live-Build)
+if (import.meta.env.DEV || import.meta.env.VITE_AGENT === '1') void import('./ui/debugBridge').then((m) => m.installDebugBridge());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
