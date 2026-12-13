@@ -15,7 +15,7 @@ import { EvalBar } from './EvalBar';
 import { useStudySuggestions } from './studySuggest';
 import { useOppStats, usePositionResults } from './games';
 import { ResultStrip } from './ResultStrip';
-import { BottomSheet, type SheetSnap } from './BottomSheet';
+import { useRevealBoard } from './revealBoard';
 import {
   back,
   currentRep,
@@ -69,7 +69,6 @@ export function Builder() {
   const [takeback, setTakeback] = useState<{ entry: RepertoireMove; keys: string[]; afterMove: boolean; stage: 1 | 2; armedAt?: number } | undefined>();
   const mobile = useMediaQuery('(max-width: 899px)');
   const boardRef = useRef<HTMLElement>(null);
-  const [sheetSnap, setSheetSnap] = useState<SheetSnap>('peek');
   const [sheetTab, setSheetTabRaw] = useState<'moves' | 'map'>(() => {
     try {
       return localStorage.getItem('replab.sheetTab') === 'map' ? 'map' : 'moves';
@@ -371,10 +370,8 @@ export function Builder() {
     touch.current = undefined;
   };
 
-  // Neue Stellung (Zug in der Tabelle, Galaxie, Brett): aufgezogenes Sheet einklappen, damit das Brett sichtbar ist
-  useEffect(() => {
-    setSheetSnap((s) => (s === 'full' ? 'peek' : s)); // eingeklappt bleibt eingeklappt
-  }, [fen]);
+  // Handy: neue Stellung (Zug in der Tabelle, Galaxie, Brett) → zurück nach oben, falls das Brett aus dem Bild gescrollt ist
+  useRevealBoard(fen, boardRef, mobile);
 
   if (!rep) return <p className="empty">Lege zuerst ein Repertoire an (Start oder Einstellungen).</p>;
 
@@ -489,10 +486,7 @@ export function Builder() {
             onDeleteEntry={openTakeback}
             suggestions={suggestions}
             games={games}
-            onFocus={() => {
-              setSheetSnap((s) => (s === 'full' ? 'peek' : s));
-              startGuide(undefined, posKey);
-            }}
+            onFocus={() => startGuide(undefined, posKey)}
           />
   );
   const side = (
@@ -541,22 +535,19 @@ export function Builder() {
             <Crumbs devIndex={deviation?.index} />
             {board}
             {resultStrip}
+          </section>
+          {/* Seite scrollt normal; die Steuerleiste klebt oben, sobald das Brett aus dem Bild scrollt */}
+          <div className="m-sticky">
             <div className="board-controls" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
               {navButtons}
               {modeSwitch}
             </div>
-          </section>
-          <BottomSheet
-            anchorRef={boardRef}
-            snap={sheetSnap}
-            onSnap={setSheetSnap}
-            header={
-              <div className="seg small bs-tabs" role="tablist" aria-label="Bereich">
-                <button role="tab" aria-selected={sheetTab === 'moves'} aria-pressed={sheetTab === 'moves'} onClick={() => { setSheetTab('moves'); setSheetSnap((s) => (s === 'min' ? 'full' : s)); }}>Züge</button>
-                <button role="tab" aria-selected={sheetTab === 'map'} aria-pressed={sheetTab === 'map'} onClick={() => { setSheetTab('map'); setSheetSnap((s) => (s === 'min' ? 'full' : s)); }}>Übersicht</button>
-              </div>
-            }
-          >
+          </div>
+          <div className="seg small pane-tabs m-tabs" role="tablist" aria-label="Bereich">
+            <button role="tab" aria-selected={sheetTab === 'moves'} aria-pressed={sheetTab === 'moves'} onClick={() => setSheetTab('moves')}>Züge</button>
+            <button role="tab" aria-selected={sheetTab === 'map'} aria-pressed={sheetTab === 'map'} onClick={() => setSheetTab('map')}>Übersicht</button>
+          </div>
+          <section className="m-panel" aria-label="Details zur Stellung">
             {sheetTab === 'moves' ? (
               <>
                 {outsideBanner}
@@ -574,7 +565,7 @@ export function Builder() {
             ) : (
               side
             )}
-          </BottomSheet>
+          </section>
         </>
       ) : (
         <>

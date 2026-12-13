@@ -123,27 +123,23 @@ async function run(scheme) {
   await move(page, 'e2e4');
   await page.waitForTimeout(500);
   await shot('build-e4');
-  // Bottom-Sheet: am Kopf hochziehen (Touch-ähnlich in kleinen Schritten), Zug antippen klappt es wieder ein
-  const sheet = page.locator('.bsheet');
-  if (await sheet.count()) {
-    await page.waitForTimeout(800); // Einblenden des Sheets abwarten, sonst misst man eine verschobene Position
-    const head = await page.locator('.bs-head').boundingBox();
-    const x = head.x + 40, y = head.y + 12;
-    const cdp = await ctx.newCDPSession(page); // echte Touch-Geste (Playwright kann nur tippen)
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 38 }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await page.waitForTimeout(500);
-    const expanded = (await sheet.getAttribute('class')).includes('full');
-    await shot('build-sheet-full');
-    await page.locator('.bs-grip').tap();
-    await page.waitForTimeout(500);
-    const collapsed = (await sheet.getAttribute('class')).includes('peek');
-    await page.locator('.bs-tabs').getByRole('tab', { name: 'Übersicht' }).tap();
-    await shot('build-sheet-map');
-    await page.locator('.bs-tabs').getByRole('tab', { name: 'Züge' }).tap();
-    console.log(`${scheme}: Sheet hochziehen ${expanded ? 'ok' : 'FEHLT'}, Griff-Tipp einklappen ${collapsed ? 'ok' : 'FEHLT'}`);
-  }
+  // Seite scrollt normal: Steuerleiste klebt oben, neue Stellung scrollt zurück nach oben
+  const main = page.locator('main.active');
+  await main.evaluate((m) => m.scrollTo({ top: 600 }));
+  await page.waitForTimeout(400);
+  const stuck = await page.evaluate(() => {
+    const m = document.querySelector('main.active');
+    const bar = m.querySelector('.m-sticky');
+    return bar && Math.abs(bar.getBoundingClientRect().top - m.getBoundingClientRect().top) <= 2;
+  });
+  await shot('build-scrolled');
+  await page.locator('.m-tabs').getByRole('tab', { name: 'Übersicht' }).tap();
+  await shot('build-map');
+  await page.locator('.m-tabs').getByRole('tab', { name: 'Züge' }).tap();
+  await page.locator('.m-sticky').getByRole('button', { name: 'Zug zurück' }).tap();
+  await page.waitForTimeout(800);
+  const top = await main.evaluate((m) => m.scrollTop);
+  console.log(`${scheme}: Steuerleiste klebt ${stuck ? 'ok' : 'FEHLT'}, neue Stellung nach oben ${top === 0 ? 'ok' : 'FEHLT (' + top + ')'}`);
   // Lückentour (Ast für Ast) starten
   await page.locator('.mode-switch').getByRole('button', { name: 'Lückentour' }).tap();
   await page.waitForSelector('[data-testid="guide"]');
@@ -240,15 +236,13 @@ async function run(scheme) {
   await page.waitForTimeout(400);
   await shot('study-check-wrong');
   await page.locator('.check-card').getByRole('button', { name: 'Beenden' }).tap();
-  await page.locator('button.study-progress').tap(); // Plan öffnet sich über den Zähler (Sheet ist im Lernmodus versteckt)
+  await page.locator('button.study-progress').tap(); // Zähler scrollt zum Plan unter dem Lernblock
   await page.waitForTimeout(500);
   await shot('study-learn-plan');
-  await page.locator('.bs-grip').tap();
-  await page.waitForTimeout(400);
   // zurück in den Lesen-Modus, Grundstellung
   await page.getByRole('button', { name: 'Lesen' }).tap();
   await page.locator('.crumbs').getByRole('button', { name: 'Start' }).tap();
-  await page.waitForSelector('.var-chips'); // Sheet ist in Studien eingeklappt – Brett, Varianten, Text frei
+  await page.waitForSelector('.var-chips');
   const tapIn = async (loc) => {
     await loc.evaluate((el) => el.scrollIntoView({ block: 'nearest' }));
     await page.waitForTimeout(150);
@@ -259,27 +253,23 @@ async function run(scheme) {
   await page.locator('.var-chip', { hasText: 'c5' }).tap();
   await page.waitForTimeout(400);
   await shot('study-editor');
-  await page.locator('.bs-grip').tap();
-  await page.waitForTimeout(500);
-  await shot('study-editor-full');
+  await shot('study-editor-full', true);
   await tapIn(page.locator('.smove', { hasText: '2.c3' }).getByRole('button', { name: /entfernen/ }));
   await page.waitForTimeout(300);
   await shot('study-cut');
-  await page.locator('.bs-grip').tap();
-  await page.waitForTimeout(400);
   await page.getByRole('button', { name: /^Offen/ }).tap();
   await page.waitForTimeout(400);
   const progress = await page.locator('.study-progress').innerText();
   console.log(`${scheme}: Studie Fortschritt ${progress}`);
   await shot('study-next-open');
-  // Wischen im Studienmodus: auf dem Text unter dem Brett und am eingeklappten Sheet → Training, zurück
+  // Wischen im Studienmodus: auf dem Text unter dem Brett und auf den Reitern → Training, zurück
   const txt = await page.locator('.study-comment, .study-nocomment').first().boundingBox();
   await expectSwipe('Studie, Text', txt.y + txt.height / 2, 60, 360, '#/train');
   await nav('Studien');
   await page.waitForSelector('.var-chips');
   await page.waitForTimeout(400);
-  const bh = await page.locator('.bs-head').boundingBox();
-  await expectSwipe('Studie, Sheet-Kopf', bh.y + 8, 60, 360, '#/train');
+  const bh = await page.locator('.m-tabs').boundingBox();
+  await expectSwipe('Studie, Reiter', bh.y + bh.height / 2, 60, 360, '#/train');
   await nav('Studien');
   await page.waitForSelector('.var-chips');
   await page.getByRole('tab', { name: /Kapitel/ }).tap();

@@ -247,8 +247,6 @@ main { --enter-x: 0px; }
 main[data-enter='next'] { --enter-x: 36px; }
 main[data-enter='prev'] { --enter-x: -36px; }
 main > * { animation: pageIn 0.3s var(--ease-out); }
-main > :has(.bsheet) { animation: fadeIn 0.24s var(--ease-out); }
-main[data-enter] > * > .col-board { animation: pageIn 0.3s var(--ease-out); }
 @keyframes pageIn { from { opacity: 0; translate: var(--enter-x) 0; } }
 /* Seiten-Spur: Am Laptop ist nur die aktive Seite da (kein eigener Rahmen). Am Handy liegen die Seiten übereinander, jede mit eigenem
    Scroller; die Nachbarn sind vorgeladen und unsichtbar (swipeNav.ts blendet sie beim Wischen ein und verschiebt sie). */
@@ -263,7 +261,6 @@ main[data-enter] > * > .col-board { animation: pageIn 0.3s var(--ease-out); }
   .topbar { position: relative; flex: none; }
   .pages { display: block; position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
   .pages > main { position: absolute; inset: 0; margin: 0; max-width: none; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(24px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
-  .pages > main:has(.study-m) { padding-bottom: 8px; }
   /* vorgeladene Nachbarn: gezeichnet wird nichts, Layout bleibt (Sheet/Brett messen weiter); Einblend-Animationen ruhen */
   .pages > main:not(.active) { visibility: hidden; pointer-events: none; }
   /* schlafende (behaltene, nicht benachbarte) Seiten: kein Layout, Zustand bleibt – Zurückwechseln ohne Neuaufbau */
@@ -433,36 +430,28 @@ main[data-enter] > * > .col-board { animation: pageIn 0.3s var(--ease-out); }
 .swipe-hint { color: var(--muted); font-size: 12px; margin-left: auto; }
 @media (min-width: 900px) { .swipe-hint { display: none; } }
 
-/* Bauen am Handy: Brett oben, Details im Bottom-Sheet (ui/BottomSheet.tsx) */
+/* Bauen und Studien am Handy: Seite scrollt normal – Brett oben, Steuerleiste klebt oben, Reiter + Details darunter.
+   Neue Stellung scrollt zurück nach oben (ui/revealBoard.ts). Die Leiste liegt außerhalb der Brettspalte, sonst klebte sie nur darin. */
+.m-sticky { position: sticky; top: -6px; /* = padding-top der Seite: klebt bündig an der Oberkante */ z-index: 6; margin: 0 -8px; padding: 6px 8px; background: color-mix(in srgb, var(--bg) 86%, transparent);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.pane-tabs { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; }
+.pane-tabs button { justify-content: center; min-height: 28px; padding: 3px 10px; }
+.m-tabs { margin: 10px 0 8px; }
+.m-tabs button { min-height: 38px; }
+.m-panel { padding: 0 4px; }
+.m-panel .turn { font-size: 16px; }
+.m-panel .guide { margin-top: 4px; padding: 10px 12px; }
+.m-panel .guide-head { gap: 6px; }
+.m-panel .guide-line { margin-top: 6px; }
 .builder-m { display: block; }
-main:has(.builder-m) { padding-top: 6px; padding-bottom: 8px; }
+main:has(.builder-m) { padding-top: 6px; }
 .builder-m .crumbs { padding-bottom: 4px; }
 .builder-m .crumbs button { min-height: 30px; padding: 3px 7px; }
 .builder-m .board-controls { margin-top: 6px; gap: 6px; }
 .builder-m .board-controls .btn.icon { min-width: 42px; min-height: 42px; }
 .builder-m .board-controls .mode-switch { margin: 0 0 0 auto; }
 .builder-m .mode-switch button { padding: 6px 10px; font-size: 12px; min-height: 34px; }
-.bsheet {
-  position: fixed; left: 0; right: 0; z-index: 25; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column;
-  background: var(--panel-solid); border-radius: 22px 22px 0 0; border: 1px solid var(--card-b); border-bottom: 0;
-  box-shadow: 0 -1px 0 var(--line-soft), 0 -10px 30px rgba(20, 40, 70, 0.14);
-  transition: top 0.38s var(--ease-sheet), box-shadow 0.3s; animation: sheetIn 0.42s var(--ease-sheet);
-}
-.bsheet.full { box-shadow: 0 -1px 0 var(--line-soft), 0 -16px 48px rgba(20, 40, 70, 0.28); }
-.bsheet.dragging { transition: none; }
-.bs-head { flex: none; padding: 0 14px 6px; touch-action: none; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: grab; user-select: none; }
-.bs-grip { width: 72px; height: 16px; border: 0; background: none; padding: 0; position: relative; cursor: pointer; }
-.bs-grip::before { content: ''; position: absolute; left: 16px; right: 16px; top: 6px; height: 5px; border-radius: 3px; background: var(--line); transition: background-color 0.2s; }
-.bs-grip:hover::before, .bsheet.dragging .bs-grip::before { background: var(--muted); }
-.bs-tabs { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; }
-.bs-tabs button { justify-content: center; min-height: 28px; padding: 3px 10px; }
 /* Inhalt im Sheet etwas dichter: Kopf der Kandidaten und Lückentour */
-.bs-body .turn { font-size: 16px; }
-.bs-body .guide { padding: 10px 12px; }
-.bs-body .guide-head { gap: 6px; }
-.bs-body .guide-line { margin-top: 6px; }
-.bs-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 16px calc(16px + env(safe-area-inset-bottom)); }
-.bs-body .guide { margin-top: 4px; }
 
 /* Brett */
 .board-wrap { width: 100%; }
@@ -1034,7 +1023,7 @@ button.tile:hover:not(:disabled) { translate: 0 -2px; box-shadow: var(--shadow-l
 .study { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 900px) { .study { grid-template-columns: minmax(340px, 540px) minmax(0, 1fr); } .study .col-board { position: sticky; top: 74px; } }
 .study-m { display: block; }
-main:has(.study-m) { padding-top: 6px; padding-bottom: 8px; }
+main:has(.study-m) { padding-top: 6px; }
 .study .col-panel { display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 110px); }
 .study-panel { overflow-y: auto; min-height: 0; flex: 1; }
 .study-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; min-width: 0; }
@@ -1215,17 +1204,6 @@ kbd { font: 600 11px var(--body); padding: 1px 6px; border: 1px solid var(--line
 .empty-cta > .ico { width: 34px; height: 34px; color: var(--acc); }
 .empty-cta p { margin: 0; max-width: 46ch; }
 
-/* Bottom-Sheet: Kopfzeile mit Einklapp-Knopf; eingeklappt nur Griff + Reiter */
-.bs-headrow { align-self: stretch; display: flex; align-items: center; gap: 8px; }
-.bs-headrow .bs-tabs { flex: 1; }
-.bs-min { flex: none; width: 40px; height: 34px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel2); color: var(--muted); display: grid; place-items: center; cursor: pointer; }
-.bs-min .ico { transition: rotate 0.25s var(--ease-out); }
-.bs-min .ico.down { rotate: 90deg; }
-.bs-min .ico.up { rotate: -90deg; }
-.bsheet.min { box-shadow: 0 -1px 0 var(--line-soft), 0 -6px 18px rgba(20, 40, 70, 0.12); }
-.bsheet.min .bs-body { visibility: hidden; }
-/* Studien am Handy: Seite scrollt (Brett, Varianten, Text), Sheet eingeklappt darunter */
-main:has(.study-m) { padding-bottom: calc(var(--nav-h) + 80px + env(safe-area-inset-bottom)); }
 .study-m .study-comment { margin: 12px 0 0; max-height: none; font-size: 15px; line-height: 1.6; }
 .study-m .study-comment small { font-size: 11.5px; }
 .study-nocomment { margin: 12px 4px 0; }
@@ -1439,15 +1417,13 @@ button.study-progress .ico { position: relative; width: 13px; height: 13px; colo
   .app:has(main.active .study-m) .topbar { display: none; }
   main:has(.study-m) { padding-top: calc(6px + env(safe-area-inset-top)); }
   .app:has(main.active .study-m) .toast { top: calc(10px + env(safe-area-inset-top)); }
-  main:has(.learn-fixed) { padding-bottom: 0; }
   .study-m .learn-fixed { display: flex; flex-direction: column; height: calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom) - env(safe-area-inset-top) - 10px); }
   .learn-fixed > * { flex: none; }
-  .learn-fixed .learn-pane { flex: 1 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; margin: 8px -4px 0; padding: 0 4px 10px; }
+  .learn-fixed .learn-pane { flex: 1 1 auto; min-height: 96px; overflow-y: auto; margin: 8px -4px 0; padding: 0 4px 10px; } /* am Ende scrollt die Seite weiter zu Plan/Kapitel */
   .learn-fixed .learn-pane .learn-card { margin-top: 0; animation: none; }
   .study-m .crumbs { scrollbar-width: none; min-height: 44px; }
   .study-m .crumbs::-webkit-scrollbar { display: none; }
 }
-.bsheet.hidden { box-shadow: none; pointer-events: none; visibility: hidden; transition: top 0.38s var(--ease-sheet), visibility 0s 0.38s; }
 .learn-card .study-comment { margin: 0 0 10px; font-size: 15px; line-height: 1.6; max-height: none; }
 .learn-card > .learn-meta:last-child { margin: 10px -6px -8px 0; padding-top: 4px; border-top: 1px solid var(--line-soft); min-height: 38px; }
 .learn-card > .learn-meta:last-child .learn-of { font-size: 12px; }
@@ -1489,9 +1465,7 @@ button.study-progress small { position: relative; color: var(--muted); font-size
   .mvbtn::after { inset: -6px -8px; } /* kurze Züge wie „e4“: Trefferfläche breiter, ohne die Tabelle zu verschieben */
   .guide-sub { padding: 8px 0 6px; min-height: 34px; }
   .chip.sib { min-height: 36px; }
-  .seg.small button, .bs-tabs button { min-height: 36px; }
-  .bs-grip { position: relative; }
-  .bs-grip::after { content: ''; position: absolute; inset: -12px -8px; } /* Griff bleibt schmal, Trefferfläche 40 px hoch */
+  .seg.small button, .pane-tabs button { min-height: 36px; }
 }
 /* Zurückgeblättert: Rückmeldung gehört zur aktuellen Stellung, nicht zur angezeigten → zurücknehmen */
 .train-feedback.viewing > :not(.train-marks) { opacity: 0.4; }
@@ -1504,8 +1478,6 @@ button.study-progress small { position: relative; color: var(--muted); font-size
 .q-context { display: block; margin-top: 2px; font: 500 13px var(--body); color: var(--muted); letter-spacing: 0; }
 .count-sub { font-weight: 500; color: var(--muted); }
 /* Handy, Lückentour im Ruhezustand des Sheets: kompakt, damit die Kandidatentabelle mit „Festlegen“ sichtbar bleibt */
-.bsheet.peek .guide .hint, .bsheet.peek .guide .guide-sibs, .bsheet.peek .guide .guide-sub { display: none; }
-.bsheet.peek .guide .guide-line { font-size: 16px; margin: 4px 0; }
 /* „Heute“: Überblick unter dem Trainingsstart */
 .home-embedded { margin-top: 22px; }
 /* Inline-Feld direkt in einer Klappkarte: Einrückung wie die übrigen Inhalte (vorher margin 0 → ragte links heraus) */
@@ -1514,3 +1486,10 @@ details.fold > .field.inline { margin: 0 18px 10px; }
 .home-embedded .dash > section { content-visibility: auto; contain-intrinsic-size: auto 280px; }
 /* Handy: Lückenliste als Symbol im Modus-Schalter, knapp gehalten (sonst ragte der Schalter rechts heraus) */
 .builder-m .mode-switch [data-testid="to-gaps"] { padding: 6px 9px; }
+
+/* Klebende Steuerleiste (Handy, Repertoire + Studien): steht am Dateiende, damit sie .builder-m/.study-m-Abstände übersteuert.
+   Reihe passt ab 390 px Breite ohne Quetschen, darunter etwas schmalere Knöpfe. */
+.m-sticky > .board-controls { margin-top: 0; gap: 4px; }
+.m-sticky .mode-switch button { padding: 6px 7px; }
+.m-sticky .mode-switch [data-testid="to-gaps"] { min-width: 36px; justify-content: center; } /* Trefferfläche ≥ 32 px */
+@media (max-width: 389px) { .m-sticky .board-controls .btn.icon { min-width: 36px; } .m-sticky .mode-switch button { padding: 6px; } }

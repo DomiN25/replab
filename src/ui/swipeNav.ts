@@ -9,7 +9,7 @@
 //   aufgezogenes Sheet, laufende Trainingssitzung. Rand-Wische gehören der Android-Zurück-Geste.
 import { useEffect, type RefObject } from 'react';
 
-const BLOCK = ['.board-controls', '.bsheet.full', '.modal-backdrop', '.rowmenu-pop', 'input', 'select', 'textarea', '[data-noswipe]'].join(',');
+const BLOCK = ['.board-controls', '.modal-backdrop', '.rowmenu-pop', 'input', 'select', 'textarea', '[data-noswipe]'].join(',');
 const EDGE = 24; // px am Bildschirmrand: System-Geste
 const LOCK = 10; // px, ab denen die Richtung feststeht
 
@@ -25,14 +25,10 @@ function inHorizontalScroller(el: HTMLElement | null, stop: HTMLElement): boolea
   return false;
 }
 
-/** Elemente einer Seite, die beim Ziehen mitwandern. Ein fest positioniertes Sheet würde in einem verschobenen
- *  Container mitspringen – daher auf Seiten mit Sheet Brettspalte und Sheet einzeln verschieben. */
+/** Element einer Seite, das beim Ziehen mitwandert (der Seiteninhalt als Ganzes). */
 function movers(page: HTMLElement): HTMLElement[] {
   const root = page.firstElementChild as HTMLElement | null;
-  if (!root) return [];
-  const sheet = root.querySelector<HTMLElement>('.bsheet');
-  if (!sheet) return [root];
-  return [...root.querySelectorAll<HTMLElement>(':scope > .col-board'), sheet];
+  return root ? [root] : [];
 }
 
 /** Wird nach einem Wisch-Wechsel gesetzt: die neue Seite steht schon im richtigen Bild (kein Einblenden nötig). */

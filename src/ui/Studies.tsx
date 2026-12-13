@@ -3,7 +3,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { DrawShape } from 'chessground/draw';
 import { Board, uciSquares } from './Board';
-import { BottomSheet, type SheetSnap } from './BottomSheet';
+import { scrollPageTo, useRevealBoard } from './revealBoard';
 import { Icon } from './Icon';
 import { useInert } from './inert';
 import { Modal, trapFocus } from './Modal';
@@ -248,12 +248,12 @@ function StudyEditor({ id }: { id: string }) {
   const [st, setSt] = useState<Study | undefined>();
   const [path, setPath] = useState<PathStep[]>([]);
   const [tab, setTab] = useState<'moves' | 'chapters'>('moves');
-  const [snap, setSnap] = useState<SheetSnap>('min'); // Studien lesen: Brett, Varianten und Text frei
   const [targetId, setTargetId] = useState<string | undefined>();
   const [existing, setExisting] = useState<Map<string, ExistingEntry>>(new Map());
   const [renaming, setRenaming] = useState(false);
   const boardRef = useRef<HTMLElement>(null);
   const crumbsRef = useRef<HTMLElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     void repo.getStudy(id).then((s) => {
@@ -413,10 +413,8 @@ function StudyEditor({ id }: { id: string }) {
     nav.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
   }, [currentKey, path.length]);
 
-  // Neue Stellung → aufgezogenes Sheet einklappen
-  useEffect(() => {
-    setSnap((s) => (s === 'full' ? 'min' : s)); // nach einem Zug wieder Brett + Text zeigen
-  }, [currentKey]);
+  // Handy: neue Stellung → zurück nach oben, falls das Brett aus dem Bild gescrollt ist
+  useRevealBoard(currentKey, boardRef, mobile);
 
   const go = (uci: string) => {
     if (checking && learn) return learn.checkMove(uci);
@@ -700,7 +698,7 @@ function StudyEditor({ id }: { id: string }) {
           className="study-progress"
           onClick={() => {
             setTab('moves');
-            setSnap('full');
+            scrollPageTo(tabsRef.current); // Plan steht am Handy unter dem Lernblock, am PC rechts
           }}
           aria-label={`Lernplan öffnen: ${learn.plan.lines.filter((l) => learn.done.has(l.id)).length} von ${learn.plan.lines.length} Linien verstanden`}
         >
@@ -709,7 +707,7 @@ function StudyEditor({ id }: { id: string }) {
             {learn.plan.lines.filter((l) => learn.done.has(l.id)).length}/{learn.plan.lines.length}
           </b>
           <small className="hide-s">Linien</small>
-          <Icon name="down" className="up" />
+          <Icon name="down" />
         </button>
       ) : (
         <button className="study-progress" onClick={nextOpen} aria-label={`Offen: zur nächsten nicht angesehenen Stellung (${seenCount} von ${order.length} angesehen)`}>
@@ -901,9 +899,9 @@ function StudyEditor({ id }: { id: string }) {
   );
 
   const tabs = (
-    <div className="seg small bs-tabs" role="tablist" aria-label="Bereich">
-      <button role="tab" aria-selected={tab === 'moves'} aria-pressed={tab === 'moves'} onClick={() => { setTab('moves'); setSnap((x) => (x === 'min' ? 'full' : x)); }}>{learning ? 'Plan' : 'Züge'}</button>
-      <button role="tab" aria-selected={tab === 'chapters'} aria-pressed={tab === 'chapters'} onClick={() => { setTab('chapters'); setSnap((x) => (x === 'min' ? 'full' : x)); }}>
+    <div className={mobile ? 'seg small pane-tabs m-tabs' : 'seg small pane-tabs'} role="tablist" aria-label="Bereich" ref={tabsRef}>
+      <button role="tab" aria-selected={tab === 'moves'} aria-pressed={tab === 'moves'} onClick={() => setTab('moves')}>{learning ? 'Plan' : 'Züge'}</button>
+      <button role="tab" aria-selected={tab === 'chapters'} aria-pressed={tab === 'chapters'} onClick={() => setTab('chapters')}>
         Kapitel ({tree.chapters.filter((c) => active.has(c.index)).length}/{tree.chapters.length})
       </button>
     </div>
@@ -930,18 +928,22 @@ function StudyEditor({ id }: { id: string }) {
                   <LearnCard learn={learn} tree={tree} view={view} fen={node.fen} notation={notation} st={st} onChoose={choose} comment={commentBlock} onAdd={() => openAdd('line')} />
                 </div>
               </>
-            ) : (
-              <>
-                {controls}
-                {branchActs}
-                {commentBlock ?? <p className="hint study-nocomment">Kein Kommentar zu diesem Zug.</p>}
-              </>
-            )}
+            ) : null}
           </section>
-          <BottomSheet anchorRef={boardRef} snap={snap} onSnap={setSnap} header={tabs} hiddenAtMin={learning}>
+          {/* Lesen: Seite scrollt normal, Zurück/Vor + Variantenchips kleben oben (Steuerleiste außerhalb der Brettspalte,
+              sonst klebte sie nur innerhalb der Spalte) */}
+          {!learning && (
+            <>
+              <div className="m-sticky">{controls}</div>
+              {branchActs}
+              {commentBlock ?? <p className="hint study-nocomment">Kein Kommentar zu diesem Zug.</p>}
+            </>
+          )}
+          {tabs}
+          <section className="m-panel" aria-label="Details zur Studie">
             {tab === 'moves' ? (learning && learn ? <LearnPlan learn={learn} tree={tree} notation={notation} /> : movesPanel) : chaptersPanel}
             {commitBar}
-          </BottomSheet>
+          </section>
         </>
       ) : (
         <>
