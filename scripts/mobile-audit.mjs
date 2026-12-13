@@ -113,7 +113,7 @@ async function run(scheme) {
   await dlg.getByRole('button', { name: 'Importieren' }).click();
   await shot('settings', true);
 
-  await nav('Start');
+  await nav('Heute');
   await shot('home', true);
 
   await nav('Repertoire');
@@ -133,10 +133,10 @@ async function run(scheme) {
     return bar && Math.abs(bar.getBoundingClientRect().top - m.getBoundingClientRect().top) <= 2;
   });
   await shot('build-scrolled');
-  await page.locator('.m-tabs').getByRole('tab', { name: 'Übersicht' }).tap();
+  await page.locator('main.active .m-tabs').getByRole('tab', { name: 'Übersicht' }).tap();
   await shot('build-map');
-  await page.locator('.m-tabs').getByRole('tab', { name: 'Züge' }).tap();
-  await page.locator('.m-sticky').getByRole('button', { name: 'Zug zurück' }).tap();
+  await page.locator('main.active .m-tabs').getByRole('tab', { name: 'Züge' }).tap();
+  await page.locator('main.active .m-sticky').getByRole('button', { name: 'Zug zurück' }).tap();
   await page.waitForTimeout(800);
   const top = await main.evaluate((m) => m.scrollTop);
   console.log(`${scheme}: Steuerleiste klebt ${stuck ? 'ok' : 'FEHLT'}, neue Stellung nach oben ${top === 0 ? 'ok' : 'FEHLT (' + top + ')'}`);
@@ -151,14 +151,17 @@ async function run(scheme) {
   await move(page, 'd2d4');
   await page.waitForSelector('[data-testid="outside"]');
   await shot('build-outside');
-  // Wischen auf freien Brettfeldern (Reihe 5, g5 → b5): Bauen → Lücken
+  // Wischen auf freien Brettfeldern (Reihe 5, g5 → b5): Repertoire → Studien (Reihenfolge Heute, Repertoire, Studien, Partien)
   const cg = await page.locator('.cg-wrap').boundingBox();
-  await expectSwipe('Repertoire, Brett', cg.y + (cg.height * 3.5) / 8, cg.x + (cg.width * 6.5) / 8, cg.x + cg.width / 8, '#/gaps');
+  await expectSwipe('Repertoire, Brett', cg.y + (cg.height * 3.5) / 8, cg.x + (cg.width * 6.5) / 8, cg.x + cg.width / 8, '#/studies');
 
-  await nav('Lücken');
+  // Lückenliste ist eine Unterseite von Repertoire (Knopf in der Steuerleiste)
+  await nav('Repertoire');
+  await page.getByTestId('to-gaps').tap();
+  await page.waitForTimeout(400);
   await shot('gaps', true);
 
-  await nav('Training');
+  await nav('Heute');
   await shot('train-setup');
   await page.getByRole('button', { name: /neu lernen/ }).click();
   const trainer = page.locator('.trainer');
@@ -187,7 +190,8 @@ async function run(scheme) {
       shotWrong = true;
       await move(page, answer);
       await shot('train-fixed');
-      await page.getByRole('button', { name: 'Weiter' }).click();
+      // Auto-Weiter (Standard): nach dem korrigierten Zug geht es von selbst weiter
+      await page.waitForFunction(() => document.querySelector('.trainer')?.getAttribute('data-phase') !== 'fixed', null, { timeout: 8000 }).catch(() => {});
       continue;
     }
     await move(page, answer);
@@ -262,14 +266,14 @@ async function run(scheme) {
   const progress = await page.locator('.study-progress').innerText();
   console.log(`${scheme}: Studie Fortschritt ${progress}`);
   await shot('study-next-open');
-  // Wischen im Studienmodus: auf dem Text unter dem Brett und auf den Reitern → Training, zurück
+  // Wischen im Studienmodus: auf dem Text unter dem Brett und auf den Reitern → Repertoire (linker Nachbar), zurück
   const txt = await page.locator('.study-comment, .study-nocomment').first().boundingBox();
-  await expectSwipe('Studie, Text', txt.y + txt.height / 2, 60, 360, '#/train');
+  await expectSwipe('Studie, Text', txt.y + txt.height / 2, 60, 360, '#/build');
   await nav('Studien');
   await page.waitForSelector('.var-chips');
   await page.waitForTimeout(400);
-  const bh = await page.locator('.m-tabs').boundingBox();
-  await expectSwipe('Studie, Reiter', bh.y + bh.height / 2, 60, 360, '#/train');
+  const bh = await page.locator('main.active .m-tabs').boundingBox();
+  await expectSwipe('Studie, Reiter', bh.y + bh.height / 2, 60, 360, '#/build');
   await nav('Studien');
   await page.waitForSelector('.var-chips');
   await page.getByRole('tab', { name: /Kapitel/ }).tap();
@@ -283,12 +287,12 @@ async function run(scheme) {
   await page.getByRole('dialog').waitFor();
   await shot('rep-picker');
   await page.keyboard.press('Escape');
-  // Wischen zwischen Seiten: Studien → (nach rechts wischen) Training
+  // Wischen zwischen Seiten: Studien → (nach rechts wischen) Repertoire
   await swipe(page, 300, 50, 360);
   await page.waitForTimeout(500);
   const afterSwipe = await page.evaluate(() => location.hash);
   console.log(`${scheme}: Wischen Studien → ${afterSwipe}`);
-  if (afterSwipe !== '#/train') errors.push(`Wischen: erwartet #/train, ist ${afterSwipe}`);
+  if (afterSwipe !== '#/build') errors.push(`Wischen: erwartet #/build, ist ${afterSwipe}`);
   await page.getByRole('button', { name: 'Einstellungen' }).click();
   await page.waitForTimeout(300);
   await shot('settings-top');

@@ -432,8 +432,7 @@ main > * { animation: pageIn 0.3s var(--ease-out); }
 
 /* Bauen und Studien am Handy: Seite scrollt normal – Brett oben, Steuerleiste klebt oben, Reiter + Details darunter.
    Neue Stellung scrollt zurück nach oben (ui/revealBoard.ts). Die Leiste liegt außerhalb der Brettspalte, sonst klebte sie nur darin. */
-.m-sticky { position: sticky; top: -6px; /* = padding-top der Seite: klebt bündig an der Oberkante */ z-index: 6; margin: 0 -8px; padding: 6px 8px; background: color-mix(in srgb, var(--bg) 86%, transparent);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.m-sticky { position: sticky; top: -7px; /* padding-top der Seite (6 px) + 1 px gegen Subpixel-Spalt bei krummer Pixeldichte */ z-index: 6; margin: 0 -8px; padding: 6px 8px; background: var(--bg); } /* deckend: durchscheinender Text darunter wirkte unruhig */
 .pane-tabs { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; }
 .pane-tabs button { justify-content: center; min-height: 28px; padding: 3px 10px; }
 .m-tabs { margin: 10px 0 8px; }
