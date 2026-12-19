@@ -1,6 +1,7 @@
 // IndexedDB über Dexie. Läuft im Hauptthread UND im Graph-Worker (gleiche Datenbank).
 import Dexie, { type Table } from 'dexie';
 import type { Tombstone } from '../core/sync';
+import { activeDbName } from './tutorialMode';
 import type {
   Card,
   DeepEval,
@@ -62,7 +63,8 @@ export class RepDB extends Dexie {
   }
 }
 
-export const db = new RepDB();
+/** Datenbank dieses Tabs: die echte, im Übungsmodus des Rundgangs eine eigene (data/tutorialMode.ts). */
+export const db = new RepDB(activeDbName());
 
 /** ID ohne crypto.randomUUID (das fehlt in unsicheren Kontexten, z. B. http://192.168.x.x im WLAN). */
 export function newId(): string {

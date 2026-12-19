@@ -1,5 +1,6 @@
 // Hauptthread-Seite des Graph-Workers: letzte Anfrage gewinnt.
 import type { Graph } from '../core/graph';
+import { db } from '../data/db';
 
 interface Reply {
   reqId: number;
@@ -29,7 +30,7 @@ export class GraphClient {
     const reqId = ++this.seq;
     return new Promise((resolve, reject) => {
       this.waiting.set(reqId, { resolve, reject });
-      this.worker.postMessage({ reqId, repertoireId });
+      this.worker.postMessage({ reqId, repertoireId, dbName: db.name });
     });
   }
 

@@ -375,7 +375,7 @@ export function Games() {
         <h1>
           Partien <span className="count">{rows.length}</span>
         </h1>
-        <div className="tools">
+        <div className="tools" data-tour="games-tools">
           <button className="btn small" disabled={loading} onClick={() => void reload()}>
             {loading ? <Icon name="loader" className="spin" /> : <Icon name="download" />} {loading ? 'Lade …' : 'Aktualisieren'}
           </button>
@@ -400,7 +400,7 @@ export function Games() {
       </p>
 
       {/* 1. Was jetzt? Partien, in denen du nach der Abweichung schlechter standest */}
-      <section className="card to-review" data-testid="to-review">
+      <section className="card to-review" data-testid="to-review" data-tour="games-review">
         <header className="tr-head">
           <h2>
             Zu prüfen <small>{flagged.length}</small>
@@ -782,7 +782,7 @@ export function Games() {
               </button>
             ))}
           </div>
-          <ul className="games-list">
+          <ul className="games-list" data-tour="games-list">
             {list.slice(0, limit).map((x) => {
               const r = x.rev;
               const sans = x.game.m.split(' ');

@@ -1494,3 +1494,49 @@ details.fold > .field.inline { margin: 0 18px 10px; }
 @media (max-width: 389px) { .m-sticky .board-controls .btn.icon { min-width: 36px; } .m-sticky .mode-switch button { padding: 6px; } }
 /* Handy: Trefferflächen ≥ 32 px (Funde am echten Pixel 7): Studienkopf (Titel 28, Fortschritt 26 px), Chips + Tag-Feld (30 px) */
 @media (max-width: 899px) { .study-m .study-title { min-height: 36px; } .study-m .study-progress { height: 32px; } .chip, .tag-input { min-height: 34px; } }
+
+/* Rundgang (ui/tutorial): Spotlight auf das Ziel, Erklär-Karte daneben. Zeigen-Schritte sperren die Seite (.tour-lock),
+   Ausprobieren lässt sie bedienbar (nur abgedunkelt). Über Dialogen der App liegt nur die Karte. */
+.tour { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+.tour-lock { position: fixed; inset: 0; pointer-events: auto; }
+.tour-dim { position: fixed; inset: 0; background: rgba(6, 14, 26, 0.6); animation: fadeIn 0.2s ease-out; }
+.tour-shade { position: fixed; background: rgba(6, 14, 26, 0.6); pointer-events: none; }
+.tour-hole { position: fixed; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 2px var(--acc), 0 0 22px 4px color-mix(in srgb, var(--acc) 45%, transparent); }
+.tour-card { position: fixed; z-index: 66; pointer-events: auto; width: 360px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 24px); overflow-y: auto;
+  background: var(--panel-solid); border: 1px solid var(--card-b); border-radius: 18px; box-shadow: var(--shadow-lg); padding: 10px 14px 12px; animation: rise 0.25s var(--ease-out); }
+.tour-card.phone { width: auto; }
+.tour-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tour-chap { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.01em; }
+.tour-top-actions { display: flex; gap: 2px; margin-right: -6px; }
+.tour-ico { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
+.tour-ico:hover { background: var(--panel2); color: var(--ink); }
+.tour-body h2 { font: 700 17px/1.3 var(--display); letter-spacing: -0.01em; margin: 2px 0 6px; }
+.tour-body p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; }
+.tour-task { display: flex; gap: 9px; align-items: flex-start; margin: 4px 0 0 !important; padding: 9px 11px; border-radius: 12px; background: var(--acc-soft); font-size: 14px !important; }
+.tour-task.ok { background: var(--me-soft); }
+.tour-task .ico { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--me); }
+.tour-pulse { flex: none; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--acc); animation: tourPulse 1.4s ease-out infinite; }
+@keyframes tourPulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acc) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 9px transparent; } }
+.tour-note { color: var(--muted); font-size: 13px !important; }
+.tour-progress { height: 4px; margin: 12px 0 10px; border-radius: 2px; background: var(--line-soft); overflow: hidden; }
+.tour-progress i { display: block; height: 100%; background: var(--acc); transition: width 0.3s var(--ease-out); }
+.tour-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tour-actions .btn.small { min-height: 38px; }
+.tour-back { min-width: 38px; padding: 0 8px; }
+.tour-skip-ch { font-size: 13px; padding: 8px 2px; }
+.tour-spacer { flex: 1; }
+.tour-card.small .tour-body > p:not(.tour-note):not(.tour-task), .tour-card.small .tour-progress { display: none; }
+.tour-pill { position: fixed; z-index: 66; left: 8px; bottom: calc(var(--nav-h) + 10px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 6px;
+  padding: 6px 6px 6px 14px; border-radius: 999px; background: var(--panel-solid); border: 1px solid var(--card-b); box-shadow: var(--shadow-lg); animation: rise 0.25s var(--ease-out); }
+.tour-pill-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+@media (min-width: 900px) { .tour-pill { left: 16px; bottom: 16px; } }
+.tour-leaving { position: fixed; z-index: 66; inset: 0; display: grid; place-items: center; background: rgba(6, 14, 26, 0.5); color: #fff; font: 600 16px var(--display); }
+.tour-offer p { margin: 0 0 10px; }
+.tour-chapters { list-style: none; margin: 12px 0 0; padding: 0; }
+.tour-chapters li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.tour-chapters small { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) {
+  .tour-progress i { transition: none; }
+  .tour-card, .tour-pill, .tour-dim { animation: none; }
+  .tour-pulse { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 30%, transparent); }
+}

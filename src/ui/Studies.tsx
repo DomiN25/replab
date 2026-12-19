@@ -57,7 +57,7 @@ function StudyList() {
         <h1>Studien</h1>
         {!!list?.length && (
           <div className="tools">
-            <button className="btn primary" onClick={() => setAdding(true)}>
+            <button className="btn primary" data-tour="study-new" onClick={() => setAdding(true)}>
               <Icon name="plus" /> Studie hinzufügen
             </button>
           </div>
@@ -90,7 +90,7 @@ function StudyList() {
             const repName = last && repertoires.find((r) => r.id === last.repertoireId)?.name;
             return (
               <li key={st.id} className="card study-item">
-                <button className="study-open" onClick={() => useApp.setState({ studyId: st.id })}>
+                <button className="study-open" data-tour="study-card" onClick={() => useApp.setState({ studyId: st.id })}>
                   <span className={`kdot ${st.color}`} aria-hidden />
                   <span className="study-meta">
                     <b>{st.name}</b>
@@ -633,7 +633,7 @@ function StudyEditor({ id }: { id: string }) {
   );
   const nextMoves = view.moves.filter((m) => m.status !== 'cut');
   const controls = (
-    <div className="board-controls study-controls" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <div className="board-controls study-controls" data-tour="study-controls" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <button className="btn icon" onClick={back} aria-label="Zug zurück" disabled={!path.length}><Icon name="prev" /></button>
       <button className="btn icon" onClick={forward} aria-label="Zug vor" disabled={!nextMoves.length}><Icon name="next" /></button>
       <div className="var-chips" role="group" aria-label="Nächste Züge">
@@ -654,7 +654,7 @@ function StudyEditor({ id }: { id: string }) {
   );
   const curImp = !!lastStep && impSet.has(cutKey(lastStep.key, lastStep.uci));
   const branchActs = lastStep && lastMove && (
-    <div className="branch-acts" data-testid="branch-acts">
+    <div className="branch-acts" data-testid="branch-acts" data-tour="branch-acts">
       <span className="hint">Ast ab {sanLabel(tree.nodes.get(lastStep.key)!.fen, lastMove.san)}:</span>
       <button
         className={`mark-ico ${curImp ? 'on imp' : ''}`}
@@ -719,10 +719,10 @@ function StudyEditor({ id }: { id: string }) {
           <Icon name="next" />
         </button>
       )}
-      <button className="btn icon study-add" onClick={() => openAdd()} aria-label="Ins Repertoire übernehmen" title="Ins Repertoire übernehmen (ganz oder teilweise)">
+      <button className="btn icon study-add" data-tour="study-add" onClick={() => openAdd()} aria-label="Ins Repertoire übernehmen" title="Ins Repertoire übernehmen (ganz oder teilweise)">
         <Icon name="plus" />
       </button>
-      <div className="seg small study-mode" role="group" aria-label="Modus">
+      <div className="seg small study-mode" role="group" aria-label="Modus" data-tour="study-mode">
         <button aria-pressed={!learning} onClick={() => learn?.setOn(false)}>Lesen</button>
         <button aria-pressed={learning} onClick={() => learn?.setOn(true, currentKey)} title="Geführt Linie für Linie durch die Studie">
           Lernen

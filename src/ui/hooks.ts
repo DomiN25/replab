@@ -6,6 +6,7 @@ import { effectiveDepth, MAX_DEPTH } from '../services/engine';
 import type { EngineLine, ExplorerData } from '../core/types';
 import { ExplorerAuthError } from '../services/explorer';
 import { useInert } from './inert';
+import { isTutorialRun } from '../data/tutorialMode';
 
 export interface ExplorerState {
   data?: ExplorerData;
@@ -31,7 +32,7 @@ export function useExplorer(fen: string, source: 'lichess' | 'masters'): Explore
       }
       if (inert) return setSt({ loading: false }); // Vorschau: nur aus dem Cache
       if (!lichessToken()) {
-        setSt({ loading: false, error: 'Kein Lichess-Token – Datenbank nicht verfügbar (Einstellungen).' });
+        setSt({ loading: false, error: isTutorialRun() ? 'Rundgang: für diese Stellung gibt es keine Beispieldaten.' : 'Kein Lichess-Token – Datenbank nicht verfügbar (Einstellungen).' });
         return;
       }
       try {

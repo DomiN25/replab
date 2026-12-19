@@ -18,6 +18,9 @@ import { gapCounts } from '../core/graph';
 import { playUci } from '../core/chess';
 import { prefetchDeep } from '../services/deepEval';
 import { isDue, isNew } from '../core/srs';
+import { isTutorialRun } from '../data/tutorialMode';
+import { TourOverlay } from './tutorial/TourOverlay';
+import { TourOffer } from './tutorial/TourEntry';
 import { pct } from './format';
 
 // Vier Hauptseiten (Wisch-Reihenfolge). „Heute“ = Training + Überblick, „Repertoire“ = Bauen + Lücken (Unterseite).
@@ -254,9 +257,9 @@ export function App() {
             {TITLE[view]}
           </span>
         </button>
-        <nav className="nav-top" aria-label="Hauptnavigation">
+        <nav className="nav-top" aria-label="Hauptnavigation" data-tour="nav">
           {NAV.map((n) => (
-            <button key={n.v} aria-current={inNav(n, view) ? 'page' : undefined} onClick={() => navTo(n.v)}>
+            <button key={n.v} aria-current={inNav(n, view) ? 'page' : undefined} onClick={() => navTo(n.v)} data-tour={`nav-${n.v}`}>
               <Icon name={n.icon} />
               {n.label}
               {n.v === 'build' && repertoires.length > 0 && (
@@ -302,7 +305,7 @@ export function App() {
               <Icon name="down" />
             </button>
           )}
-          <button className="icon-btn" aria-label="Einstellungen" aria-current={view === 'settings' ? 'page' : undefined} onClick={() => navTo('settings')}>
+          <button className="icon-btn" data-tour="settings" aria-label="Einstellungen" aria-current={view === 'settings' ? 'page' : undefined} onClick={() => navTo('settings')}>
             <Icon name="gear" />
           </button>
         </div>
@@ -312,9 +315,9 @@ export function App() {
           <Page key={v} v={v} active={v === view} sleep={v !== view && !warm.includes(v)} repId={repId} />
         ))}
       </div>
-      <nav className="nav-bottom" aria-label="Hauptnavigation">
+      <nav className="nav-bottom" aria-label="Hauptnavigation" data-tour="nav">
         {NAV.map((n) => (
-          <button key={n.v} aria-current={inNav(n, view) ? 'page' : undefined} onClick={() => navTo(n.v)}>
+          <button key={n.v} aria-current={inNav(n, view) ? 'page' : undefined} onClick={() => navTo(n.v)} data-tour={`nav-${n.v}`}>
             <span className="ic">
               <Icon name={n.icon} />
               {badge(n.v)}
@@ -380,6 +383,8 @@ export function App() {
           )}
         </div>
       )}
+      {/* Rundgang: im Übungsmodus die Führung, sonst beim allerersten Start das Angebot */}
+      {isTutorialRun() ? <TourOverlay /> : <TourOffer />}
     </div>
   );
 }

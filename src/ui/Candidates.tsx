@@ -78,7 +78,9 @@ export function Candidates(p: Props) {
           </div>
           {opening && <div className="opening">{opening}</div>}
         </div>
-        <MarkIcons posKey={posKeyOf(p.fen)} />
+        <span data-tour="marks">
+          <MarkIcons posKey={posKeyOf(p.fen)} />
+        </span>
       </div>
 
       {p.myTurn ? (
@@ -166,7 +168,7 @@ function MyTurn(p: Props & { ply: number; engineLines: EngineLine[]; transposed?
       {p.mark?.note && <p className="note">{p.mark.note}</p>}
 
       <ExplorerStatusLine ex={p.ex} engine={p.engine} fen={p.fen} ply={p.ply} notation={p.notation} myTurn={p.myTurn} onPlay={p.onPlay} />
-      <div className="table-wrap">
+      <div className="table-wrap" data-tour="candidates">
         <table className="ctable" onPointerEnter={() => setPointerIn(true)} onPointerLeave={() => setPointerIn(false)}>
           <thead>
             <tr>
@@ -599,7 +601,7 @@ function OppTurn(p: Props & { ply: number; engineData?: { posKey: string; depth:
       {p.mark?.note && <p className="note">{p.mark.note}</p>}
       <ExplorerStatusLine ex={p.ex} engine={p.engine} fen={p.fen} ply={p.ply} notation={p.notation} myTurn={p.myTurn} onPlay={p.onPlay} />
       {p.mark?.endOfLine && <p className="hint">■ Ende-Marker: ab hier keine Lücken mehr.</p>}
-      <div className="table-wrap">
+      <div className="table-wrap" data-tour="candidates">
         <table className="ctable">
           <thead>
             <tr>

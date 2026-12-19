@@ -17,6 +17,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Edge'], channel: 'msedge' }, testIgnore: /training/ },
-    { name: 'mobile', use: { ...devices['Pixel 7'], channel: 'msedge' }, testMatch: /training/ },
+    // Handy: Training und Rundgang (der Rundgang hat eigene Handy-Schritte und läuft dort mit Touch)
+    { name: 'mobile', use: { ...devices['Pixel 7'], channel: 'msedge' }, testMatch: /training|tutorial/ },
   ],
 });

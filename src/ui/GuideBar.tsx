@@ -234,7 +234,7 @@ export function GuideBar() {
   const theory = main && gapId !== undefined && graph ? theoryLabel(theoryLevel(graph, gapId)) : undefined;
 
   return (
-    <div className="guide" data-testid="guide">
+    <div className="guide" data-testid="guide" data-tour="guide">
       <div className="guide-head">
         <span className="guide-title">
           <Icon name="tree" /> Lückentour

@@ -381,16 +381,16 @@ export function Builder() {
   const modeSwitch = (
     <div className="mode-switch seg" role="group" aria-label="Modus">
       <button aria-pressed={!guideActive} onClick={stopGuide}>Frei</button>
-      <button aria-pressed={guideActive} onClick={() => startGuide()}>Lückentour</button>
+      <button aria-pressed={guideActive} onClick={() => startGuide()} data-tour="guide-start">Lückentour</button>
       {/* Lückenliste ist seit dem 4-Reiter-Umbau eine Unterseite von „Repertoire“ */}
-      <button aria-pressed={false} onClick={() => setView('gaps')} data-testid="to-gaps" aria-label="Lückenliste" title="Lückenliste">
+      <button aria-pressed={false} onClick={() => setView('gaps')} data-testid="to-gaps" data-tour="to-gaps" aria-label="Lückenliste" title="Lückenliste">
         <Icon name="gap" />
         <span className="hide-s">Lückenliste</span>
       </button>
     </div>
   );
   const board = (
-    <div className="board-row">
+    <div className="board-row" data-tour="build-board">
       {evalOn && <EvalBar fen={engineRaw.fen} lines={engineRaw.lines} depth={engineRaw.depth} orientation={orientation} />}
       <Board fen={fen} orientation={orientation} lastMove={uciSquares(step.uci)} shapes={shapes} onMove={onBoardMove} />
     </div>
@@ -417,6 +417,7 @@ export function Builder() {
       </button>}
       <button
         className="btn icon explore-toggle"
+        data-tour="explore"
         aria-pressed={explore}
         onClick={toggleExplore}
         aria-label="Erkunden: Züge am Brett nicht festlegen"
@@ -538,12 +539,12 @@ export function Builder() {
           </section>
           {/* Seite scrollt normal; die Steuerleiste klebt oben, sobald das Brett aus dem Bild scrollt */}
           <div className="m-sticky">
-            <div className="board-controls" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+            <div className="board-controls" data-tour="build-nav" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
               {navButtons}
               {modeSwitch}
             </div>
           </div>
-          <div className="seg small pane-tabs m-tabs" role="tablist" aria-label="Bereich">
+          <div className="seg small pane-tabs m-tabs" role="tablist" aria-label="Bereich" data-tour="build-tabs">
             <button role="tab" aria-selected={sheetTab === 'moves'} aria-pressed={sheetTab === 'moves'} onClick={() => setSheetTab('moves')}>Züge</button>
             <button role="tab" aria-selected={sheetTab === 'map'} aria-pressed={sheetTab === 'map'} onClick={() => setSheetTab('map')}>Übersicht</button>
           </div>
@@ -574,7 +575,7 @@ export function Builder() {
             <Crumbs devIndex={deviation?.index} />
             {board}
             {resultStrip}
-            <div className="board-controls" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+            <div className="board-controls" data-tour="build-nav" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
               {navButtons}
               <input
                 className="move-input"

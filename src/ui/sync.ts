@@ -1,6 +1,7 @@
 // UI-Anbindung des Google-Drive-Syncs: Start-Sync, Sync nach Änderungen, Status für Kopfzeile/Einstellungen.
 import { loadRepData, reloadRepertoires, reloadSettings, toast, useApp } from './store';
 import { repo } from '../data/repo';
+import { isTutorialRun } from '../data/tutorialMode';
 import { SyncEngine, watchChanges } from '../services/syncEngine';
 import { DriveAuthError, DriveClient } from '../services/drive';
 import { forgetToken, getGoogleToken, googleClientId, loadGis, NeedsSignIn, signOutGoogle, storedToken } from '../services/googleAuth';
@@ -54,6 +55,11 @@ const engine = new SyncEngine({
  * Synchronisieren. interactive=true nur aus einem Klick heraus (öffnet ggf. das Google-Popup).
  */
 export async function syncNow(interactive: boolean): Promise<void> {
+  // Übungsmodus des Rundgangs: nie synchronisieren (eigene Übungs-Datenbank)
+  if (isTutorialRun()) {
+    if (interactive) toast('Im Rundgang nicht verfügbar – deine echten Daten werden hier nicht berührt.', 'info');
+    return;
+  }
   if (!googleClientId()) {
     setSync({ status: 'error', error: 'Keine Google-Client-ID hinterlegt.' });
     if (interactive) toast('Keine Google-Client-ID hinterlegt (Einstellungen → Sync).', 'err');

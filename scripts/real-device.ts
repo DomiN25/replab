@@ -4,7 +4,7 @@
 //   npx vite preview --outDir dist-agent --port 4173
 //   adb forward tcp:9333 localabstract:chrome_devtools_remote
 //   adb reverse tcp:4173 tcp:4173            (Handy: http://localhost:4173 = PC, eigener Ursprung, sicherer Kontext)
-// Aufruf: npx vite-node scripts/real-device.ts [--big 1500] [--keep]
+// Aufruf: npx vite-node scripts/real-device.ts [--big 1500] [--keep] [--tour]
 // Schutz: Bricht ab, wenn unter http://localhost:4173 auf dem Handy schon Daten liegen. Die echten App-Daten
 // (domin25.github.io) werden nie berührt. Am Ende werden die Testdaten dieses Ursprungs gelöscht (außer --keep).
 // Ausgabe: test-results/real-device/report.md + Screenshots.
@@ -17,6 +17,8 @@ const arg = (k: string, d: string) => {
 };
 const BIG = Number(arg('big', '1500'));
 const KEEP = process.argv.includes('--keep');
+/** --tour: statt der Messungen den Rundgang mit echten Touch-Gesten durchlaufen (Bild je Schritt) */
+const TOUR = process.argv.includes('--tour');
 const ORIGIN = 'http://localhost:4173';
 const OUT = 'test-results/real-device';
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -138,6 +140,8 @@ try {
   if (filled.length) throw new Error(`Abbruch: auf dem Handy liegen unter ${ORIGIN} schon Daten (${filled.join(', ')}) – nichts überschreiben.`);
 
   ownData = true;
+  // kein automatisches Rundgang-Angebot (CDP-gesteuertes Chrome gilt nicht als automatisiert)
+  await evaluate(`localStorage.setItem('replab.tutorial', JSON.stringify({ v: 1, offered: Date.now(), chapters: {} }))`);
   let dev: any = {};
   const header = () => {
   log(`# Echtes Handy – ${new Date().toISOString().slice(0, 16)}`);
@@ -210,6 +214,95 @@ try {
   const box = await evaluate<any>(`(()=>{const n=document.querySelector('.nav-bottom').getBoundingClientRect();const a=document.querySelector('.app').getBoundingClientRect();return {ih:innerHeight, vv:Math.round(visualViewport.height), ch:document.documentElement.clientHeight, appBottom:Math.round(a.bottom), navBottom:Math.round(n.bottom)}})()`);
   log(`Höhen: innerHeight ${box.ih}, visualViewport ${box.vv}, clientHeight ${box.ch}, App-Unterkante ${box.appBottom}, Navigation-Unterkante ${box.navBottom} px.`);
 
+  // ---------------------------------------------------------- Rundgang (--tour)
+  /** Feld des sichtbaren Bretts antippen (Weiß unten) */
+  async function tapSquare(boardSel: string, sq: string) {
+    const b = await evaluate<{ x: number; y: number; w: number; h: number } | null>(`(()=>{const e=document.querySelector(${JSON.stringify(boardSel)});if(!e)return null;const r=e.getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height}})()`);
+    if (!b) throw new Error('Brett fehlt: ' + boardSel);
+    const col = sq.charCodeAt(0) - 97;
+    const row = 8 - Number(sq[1]);
+    await tapAt(b.x + ((col + 0.5) * b.w) / 8, b.y + ((row + 0.5) * b.h) / 8);
+  }
+  const tourInfo = () =>
+    evaluate<{ step: string; target: string; found: string; kind: string; next: boolean } | null>(
+      `(()=>{const t=document.querySelector('[data-testid="tour"]');if(!t)return null;return {step:t.dataset.step,target:t.dataset.target,found:t.dataset.found,kind:t.dataset.kind,next:!!document.querySelector('[data-testid="tour-next"]')}})()`,
+    ).catch(() => null);
+  async function waitStepChange(step: string, ms: number): Promise<boolean> {
+    for (let i = 0; i < ms / 250; i++) {
+      await sleep(250);
+      const x = await tourInfo();
+      if (x && x.step !== step) return true;
+    }
+    return false;
+  }
+  async function runTour() {
+    log('');
+    log('## Rundgang (echte Touch-Gesten)');
+    await s('Runtime.evaluate', { expression: `location.hash = '#/settings'` });
+    await sleep(1500);
+    await s('Runtime.evaluate', { expression: `document.querySelector('[data-testid="tour-start"]').scrollIntoView({block:'center'})` });
+    await sleep(700);
+    await tap('[data-testid="tour-start"]');
+    let info = null;
+    for (let i = 0; i < 80 && !(info = await tourInfo()); i++) await sleep(250);
+    if (!info) throw new Error('Rundgang startet nicht');
+    const rows: string[] = [];
+    let missing = 0;
+    let failed = 0;
+    for (let guard = 0; guard < 80; guard++) {
+      info = await tourInfo();
+      if (!info) break;
+      await sleep(900); // Ziel suchen, ins Bild holen
+      const found = (await tourInfo())?.found ?? '0';
+      const file = await shot('tour-' + info.step.replace('/', '-'));
+      if (info.target && found !== '1') missing++;
+      let how = 'Weiter';
+      if (info.kind === 'do' && !info.next) {
+        if (info.step === 'train/answer') {
+          const ans = await evaluate<string>(`document.querySelector('main.active .trainer')?.dataset.answer ?? ''`);
+          await tapSquare('main.active .train-board cg-board', ans.slice(0, 2));
+          await sleep(200);
+          await tapSquare('main.active .train-board cg-board', ans.slice(2, 4));
+          how = 'am Brett (Touch)';
+        } else {
+          await tap('[data-testid="tour-demo"]');
+          how = 'Zeig’s mir (Touch)';
+        }
+        if (!(await waitStepChange(info.step, 10000))) {
+          failed++;
+          how += ' – NICHT erledigt, übersprungen';
+          await tap('[data-testid="tour-skip"]');
+          await waitStepChange(info.step, 3000);
+        }
+      } else {
+        await tap('[data-testid="tour-next"]');
+        if (info.step === 'finish/done') {
+          rows.push(`| ${info.step} | ${info.target || '–'} | ${info.target ? (found === '1' ? '✓' : '✗') : ''} | Fertig | ${file} |`);
+          break;
+        }
+        await waitStepChange(info.step, 4000);
+      }
+      rows.push(`| ${info.step} | ${info.target || '–'} | ${info.target ? (found === '1' ? '✓' : '✗') : ''} | ${how} | ${file} |`);
+    }
+    log('');
+    log('| Schritt | Ziel | gefunden | Handgriff | Bild |');
+    log('|---|---|---|---|---|');
+    rows.forEach((x) => log(x));
+    log('');
+    log(`- ${rows.length} Schritte, Ziel nicht gefunden: ${missing}, Handgriff nicht erledigt: ${failed}`);
+    // zurück in der normalen App: Übungs-Datenbank weg, Test-Repertoires wieder da
+    let back = false;
+    for (let i = 0; i < 80 && !back; i++) {
+      await sleep(250);
+      back = await evaluate<boolean>(`!document.querySelector('[data-testid="tour"]') && !!document.querySelector('.rep-select') && !document.querySelector('.rep-select').textContent.includes('Übungs')`).catch(() => false);
+    }
+    await sleep(2000);
+    const dbsAfter = await evaluate<string[]>(`indexedDB.databases().then(d=>d.map(x=>x.name))`);
+    log(`- Nach „Fertig“: normale App ${back ? '✓' : '✗'}, Datenbanken: ${dbsAfter.join(', ')} → Übungs-Datenbank ${dbsAfter.includes('replab-tutorial') ? 'NOCH DA ✗' : 'gelöscht ✓'}`);
+  }
+
+  if (TOUR) await runTour();
+  else {
   // ---------------------------------------------------------- 1. Seitenwechsel (Zeit im Gerät gemessen: Tippen → Seite aktiv)
   log('');
   log('## Seitenwechsel (im Gerät gemessen: Finger → Seite aktiv)');
@@ -368,6 +461,8 @@ try {
   } else log('- Seite zu kurz zum Scrollen (Zurück-nach-oben nicht prüfbar)');
   const issuesStudy = await evaluate<any[]>(`window.__replab.layoutIssues()`);
   log(`- Layout-Funde Studien: ${issuesStudy.length ? JSON.stringify(issuesStudy).slice(0, 400) : 'keine'}`);
+
+  }
 
   // ---------------------------------------------------------- Fehler
   const errs = await evaluate<any[]>(`window.__replab.errors()`);

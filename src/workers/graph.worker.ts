@@ -2,19 +2,28 @@
 // Graph-/Lückenberechnung im Web Worker. Liest selbst aus IndexedDB (Dexie läuft auch im Worker),
 // der Hauptthread schickt nur die Repertoire-ID.
 import { Repo } from '../data/repo';
+import { RepDB } from '../data/db';
 import { buildGraph } from '../core/graph';
 import { explorerSig } from '../services/explorer';
 
-const repo = new Repo();
+// je Datenbank ein Repo (echte Daten oder Übungsmodus des Rundgangs – der Hauptthread nennt den Namen)
+const repos = new Map<string, Repo>();
+const repoFor = (name: string) => {
+  let r = repos.get(name);
+  if (!r) repos.set(name, (r = new Repo(new RepDB(name))));
+  return r;
+};
 let eco: Record<string, string> | undefined;
 
 export interface GraphRequest {
   reqId: number;
   repertoireId: string;
+  dbName: string;
 }
 
 self.onmessage = async (ev: MessageEvent<GraphRequest>) => {
-  const { reqId, repertoireId } = ev.data;
+  const { reqId, repertoireId, dbName } = ev.data;
+  const repo = repoFor(dbName);
   try {
     if (!eco) eco = (await import('../data/openings.json')).default as Record<string, string>;
     const reps = await repo.listRepertoires();

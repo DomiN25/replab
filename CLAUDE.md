@@ -23,7 +23,7 @@ TypeScript (strict) · Vite · React 18 · Zustand · Dexie (IndexedDB) · chess
 - `node scripts/build-openings.mjs [ordner]` – Eröffnungsnamen neu bauen (`src/data/openings.json`)
 - `node scripts/make-icons.mjs` – PWA-Icons neu erzeugen
 - `node scripts/mobile-audit.mjs [url]` – Handy-Simulation (Pixel 7, Edge, hell + dunkel): klickt alle Ansichten durch, Screenshots nach `test-results/mobile-audit/` (Dev-Server muss laufen; nur Emulation, kein echtes Gerät)
-- `npx vite-node scripts/real-device.ts [--big 1500]` – echtes Android-Handy (adb + Chrome, WLAN-Debugging): echte Touch-Gesten, Seitenwechsel im Gerät gemessen, Bildrate beim Scrollen/Wischen, Kleben der Leiste, Screenshots → `test-results/real-device/`. Testet auf eigenem Ursprung `http://localhost:4173` (adb reverse auf den Mess-Build), nie auf den echten App-Daten; Einrichtung im Dateikopf
+- `npx vite-node scripts/real-device.ts [--big 1500]` – echtes Android-Handy (adb + Chrome, WLAN-Debugging): echte Touch-Gesten, Seitenwechsel im Gerät gemessen, Bildrate beim Scrollen/Wischen, Kleben der Leiste, Screenshots → `test-results/real-device/`. Mit `--tour` stattdessen den Rundgang komplett per Touch durchlaufen (Bild je Schritt). Testet auf eigenem Ursprung `http://localhost:4173` (adb reverse auf den Mess-Build), nie auf den echten App-Daten; Einrichtung im Dateikopf
 - `npm run audit` (`-- --quick`) – Agenten-Audit: klickt Abläufe auf Desktop/Handy × hell/dunkel durch, Bericht `test-results/agent-audit/report.md` (Konsolenfehler, lange Tasks, Layout-Funde, Zustand je Schritt) + Screenshots. Dev-Server muss laufen. Debug-Brücke `window.__replab` (nur Dev): `snapshot()`, `layoutIssues()`, `errors()`, `seedPgn()`
 - `npm run longrun -- --days 45 --train 0.6 --big 1500` – Langzeit-Simulation: bedient die echte App über simulierte Tage (Zeitreise), trainiert mit Fehlern, übt Linien, baut über die Lückentour; Bericht `test-results/agent-longrun/report.md`. Dauer ca. 1 min pro Trainingstag. Dev-Server muss laufen
 - `npm run perf -- [url] --cpu 4 --big 1500 [--profile]` – Seitenwechsel messen (Handy, CPU gedrosselt): Zeit bis aktiv, blockierende Tasks, mit --profile teuerste Funktionen. Gegen den Mess-Build: `VITE_AGENT=1 npx vite build --outDir dist-agent --minify false` + `npx vite preview --outDir dist-agent --port 4173`
@@ -39,6 +39,7 @@ TypeScript (strict) · Vite · React 18 · Zustand · Dexie (IndexedDB) · chess
 - Pro Repertoire und Stellung **höchstens ein** eigener Zug.
 - Schwere Arbeit (Stockfish, Lückenberechnung) läuft in Web Workern; die UI bleibt flüssig.
 - Daten local-first in IndexedDB; jeder Datensatz hat `updatedAt` (für späteren Sync).
+- **Rundgang (Tutorial):** Inhalte nur in `src/ui/tutorial/chapters.ts`; Ziel-Elemente über `data-tour`-Marker, nie über CSS-Klassen. Wer Bedienelemente umbaut/umbenennt, prüft Marker und Kapitel (`e2e/tutorial.spec.ts` läuft jeden Schritt durch, Desktop + Handy). Der Rundgang läuft im Übungsmodus (eigene DB `replab-tutorial`, gesicherter localStorage, Sync aus) – er darf echte Daten nie berühren.
 
 ## Lichess-Explorer-Regeln (wichtig)
 - Endpunkte: `https://explorer.lichess.org/lichess` und `/masters`. Standard: `speeds=rapid,classical`, `ratings=1800,2000`.

@@ -249,7 +249,7 @@ export function Trainer() {
           </button>
         )}
         {fresh.length > 0 || !extraNew.length ? (
-          <button className={`tile ${!due.length && fresh.length ? 'primary' : ''}`} disabled={!fresh.length} onClick={() => start('new', fresh)}>
+          <button className={`tile ${!due.length && fresh.length ? 'primary' : ''}`} disabled={!fresh.length} onClick={() => start('new', fresh)} data-tour="learn-new">
             <b>{fresh.length}</b>
             <span>neu lernen</span>
             <small>
@@ -258,7 +258,7 @@ export function Trainer() {
             </small>
           </button>
         ) : (
-          <button className="tile" onClick={() => start('new', extraNew)}>
+          <button className="tile" onClick={() => start('new', extraNew)} data-tour="learn-new">
             <b>+{extraNew.length}</b>
             <span>Extra-Runde neu lernen</span>
             <small>
@@ -274,7 +274,7 @@ export function Trainer() {
         </button>
       </div>
       {Number.isFinite(left) && settings.srs.dailyBudget > 0 && (
-        <p className="hint pensum-line" data-testid="pensum-line">
+        <p className="hint pensum-line" data-testid="pensum-line" data-tour="budget">
           {left > 0
             ? `Tagespensum ${settings.srs.dailyBudget}: heute noch ${left} – ${due.length} fällig + ${fresh.length} neu${waiting > 0 ? ` (${waiting} fällige warten auf die nächsten Tage)` : ''}`
             : `Tagespensum ${settings.srs.dailyBudget} für heute geschafft${waiting > 0 ? ` – ${waiting} fällige warten, freiwillig geht mehr` : ''}.`}
@@ -712,7 +712,7 @@ function Runner({
       data-orientation={rep.color}
     >
       <div className="train-top">
-        <button className="btn ghost small" onClick={onPause} title="Sitzung unterbrechen – später an derselben Stelle fortsetzen">Pause</button>
+        <button className="btn ghost small" data-tour="train-pause" onClick={onPause} title="Sitzung unterbrechen – später an derselben Stelle fortsetzen">Pause</button>
         <div className="progress" aria-label={`Fortschritt ${session.index} von ${session.steps.length}`}>
           <i style={{ width: `${progress * 100}%` }} />
         </div>
@@ -721,7 +721,7 @@ function Runner({
           {relearns > 0 && <small className="count-sub"> · {relearns}× nochmal</small>}
         </span>
       </div>
-      <div className="train-board">
+      <div className="train-board" data-tour="train-board">
         <Board
           fen={viewing ? viewing.fen : boardFen}
           orientation={rep.color}

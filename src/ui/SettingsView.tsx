@@ -11,6 +11,7 @@ import type { Color, Settings } from '../core/types';
 import { BOARD_THEMES, useAppearance, type ThemeMode } from './theme';
 import { Icon, type IconName } from './Icon';
 import { RowMenu } from './RowMenu';
+import { TourSettings } from './tutorial/TourEntry';
 import { clearMyGames, loadMyGames, SOURCE_NAME, useMyGames, type GameSource } from './games';
 
 const MODES: { id: ThemeMode; label: string; icon: IconName }[] = [
@@ -435,6 +436,8 @@ export function SettingsView() {
           <input type="checkbox" checked={settings.ui.showTraps} onChange={(e) => upd((s) => (s.ui.showTraps = e.target.checked))} /> Fallen (<Icon name="bolt" className="trap-ico" />) markieren
         </label>
       </details>
+
+      <TourSettings />
 
       <details className="card fold">
         <summary>
