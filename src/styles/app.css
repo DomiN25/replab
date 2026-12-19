@@ -1492,3 +1492,5 @@ details.fold > .field.inline { margin: 0 18px 10px; }
 .m-sticky .mode-switch button { padding: 6px 7px; }
 .m-sticky .mode-switch [data-testid="to-gaps"] { min-width: 36px; justify-content: center; } /* Trefferfläche ≥ 32 px */
 @media (max-width: 389px) { .m-sticky .board-controls .btn.icon { min-width: 36px; } .m-sticky .mode-switch button { padding: 6px; } }
+/* Handy: Trefferflächen ≥ 32 px (Funde am echten Pixel 7): Studienkopf (Titel 28, Fortschritt 26 px), Chips + Tag-Feld (30 px) */
+@media (max-width: 899px) { .study-m .study-title { min-height: 36px; } .study-m .study-progress { height: 32px; } .chip, .tag-input { min-height: 34px; } }
